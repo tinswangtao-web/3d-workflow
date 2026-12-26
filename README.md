@@ -1,8 +1,8 @@
 # 3D-workflow
 
-> Voice-first, gate-driven physical product & 3D manufacturing Agent Skill workflow (Desktop FDM, Industrial 3DP, CNC, Sheet Metal, 2D Laser/CNC Flat-Cutting).
+> Voice-first, gate-driven physical product & 3D manufacturing Agent Skill workflow — auto-routes 3D modeling tools by geometry (Rhino `.3dm`, parametric B-Rep CAD, Blender, SketchUp/AutoCAD, or Python pipelines) and downstream manufacturing (Desktop FDM, Industrial 3DP, CNC, Sheet Metal, 2D Laser/CNC Flat-Cutting).
 
-面向所有实体研发与制造项目的通用 **Agent Skill** 工作流（不绑定单一产品品类，也不绑定单一加工平台）。
+面向所有实体研发与制造项目的通用 **Agent Skill** 工作流（不绑定单一产品品类、单一建模软件或单一加工平台）：按三维形体自动匹配最合适的建模软件路线，下游覆盖桌面 3D 打印及嘉立创等平台的工业 3D 打印、CNC、钣金与平面切割。
 
 **设计哲学：你只管动嘴，AI 全自动干活。** 你只需用自然语言聊想法、看图拍板、报卡尺与试打手感；建档、初始化 `AGENTS.md` 与 JSON 真源、锁 SHA-256、跑校验、写待执行清单与 Git 同步，全部由具备文件与命令能力的 AI Agent 自动完成，全程零手敲命令。
 
@@ -28,6 +28,20 @@
 
 ---
 
+## 按三维形体自动匹配建模路线
+
+不同三维形体不再硬套单一工具，详细选型与非破坏规范见 [references/modeling_routes_by_form.md](references/modeling_routes_by_form.md)：
+
+| 三维形体与项目类型 | 推荐建模软件路线 | 源头架构 |
+|---|---|---|
+| 自由曲面 / 建筑缩比模型 / 复杂工业曲面 | **Rhino 原生 `.3dm`**（RhinoCommon / 按需 Grasshopper） | 单主模型持续增量（分层隔离 + `Temp/` 试算） |
+| 规则机械结构件 / 精密支架壳体 / 钣金 | **参数化 B-Rep CAD**（FreeCAD / SolidWorks / Fusion / Build123d） | 尺寸链约束驱动 / 原生 `STEP` |
+| GIS 地形 / 数据驱动分块 / 算法阵列 | **Python 代码几何管线**（`manifold3d` + `shapely` + `trimesh`） | `params.json` + `--only` 白名单局部重算 |
+| 人物生物雕塑 / 有机肌理摆件 | **Blender `bpy` / 数字雕刻**（可与 Rhino/CAD 混合作分件配合） | 纯净雕塑层 + 独立工程配合层 |
+| 空间推敲 / 家具木作 / 平面套料开料 | **SketchUp + AutoCAD（DWG/DXF）** | 体块草图 + 1:1 展开刀路 |
+
+---
+
 ## 核心解决的 6 大硬件研发痛点
 
 1. **跨会话失忆**：每次新开 AI 会话都要重讲一遍尺寸、工艺和已定档结论。
@@ -47,7 +61,7 @@
 
 ```mermaid
 flowchart LR
-    S0["Stage 0: AI 自动开局与工艺选型"] --> S1["Stage 1: 调研、来料实测与先图后模"]
+    S0["Stage 0: 自动开局、选建模软件与工艺"] --> S1["Stage 1: 调研、来料实测与先图后模"]
     S1 --> S2["Stage 2: 关键参数小样标定"]
     S2 --> S3["Stage 3: 参数化建模与原子迭代"]
     S3 --> S4["Stage 4: 几何、总装视觉与工艺 DFM"]
@@ -62,6 +76,7 @@ flowchart LR
 | 路径 | 用途 |
 |---|---|
 | [SKILL.md](SKILL.md) | 技能主入口（交互铁律、六大核心原则、七阶段门控、自然语言路由、收工自进化协议） |
+| [references/modeling_routes_by_form.md](references/modeling_routes_by_form.md) | 按三维形体选建模软件路线（Rhino 单主模型 / CAD / Blender / 代码管线）与曲面/建筑门禁 |
 | [references/project_record_protocol.md](references/project_record_protocol.md) | 项目记录、冻结锁、实验账本、批量拆单与多会话合流协议 |
 | [references/process_fdm_desktop.md](references/process_fdm_desktop.md) | 桌面 FDM 工艺、起始公差表、朝向/切片即公差与真切片 G-code 核验 |
 | [references/process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md) | 工艺选型表与外发 DFM（工业 3D 打印 / CNC / 钣金 / 平面切割板材 / FAI 验收） |

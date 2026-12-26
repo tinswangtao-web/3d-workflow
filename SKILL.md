@@ -1,6 +1,6 @@
 ---
 name: 3d-workflow
-description: Universal end-to-end physical product development and manufacturing workflow covering ideation, research, manufacturing process selection (desktop 3D printing, industrial 3D printing, CNC machining, sheet metal, 2D laser/CNC flat-cutting via JLCPCB or other platforms), modeling, key-parameter testing, full inspection, pilot production, final release, and per-project decision/freeze records. Use whenever starting, planning, iterating, inspecting, manufacturing, or reviewing any physical hardware/3D product project, or when the user invokes 3D-workflow or end-of-day workflow review.
+description: Universal end-to-end physical product development and manufacturing workflow covering ideation, geometry-based 3D modeling tool routing (Rhino/.3dm NURBS, parametric B-Rep CAD, Blender mesh/sculpt, SketchUp/AutoCAD, or Python geometry pipelines), manufacturing process selection (desktop 3D printing, industrial 3D printing, CNC machining, sheet metal, 2D laser/CNC flat-cutting), modeling, key-parameter testing, full inspection, pilot production, final release, and per-project decision/freeze records. Use whenever starting, planning, switching modeling tools, iterating, inspecting, manufacturing, or reviewing any physical hardware/3D product project, or when the user invokes 3D-workflow or end-of-day workflow review.
 ---
 
 # 3D-workflow
@@ -23,7 +23,7 @@ description: Universal end-to-end physical product development and manufacturing
 
 ## 六条通用核心原则
 
-1. **工艺先讨论、后建模**：立项时共同评估桌面 3D 打印、工业 3D 打印、CNC、钣金或组合工艺及平台（嘉立创或其他厂家），不默认套死单一工艺。
+1. **按形选工具、按需选工艺（先定路线后动手）**：立项时根据三维形体特征匹配最顺手的建模软件/几何内核（自由曲面/建筑走 Rhino `.3dm`、规则机械件走参数化 B-Rep CAD、有机雕塑走 Blender、数据分块走代码管线，或造型+工程混合路线），并共同评估桌面 3D 打印、工业 3D 打印、CNC、钣金、平面切割及组合工艺，绝不拿单一工具或单一工艺硬套所有形体。
 2. **单一真源 + 独立项目记录**：具体尺寸、公差、BOM 与定稿状态全部留在项目自身记录与真源文件中，禁止硬编码进代码/图纸，也绝不污染本技能。
 3. **物理与外设前置 + 先图后模**：涉及过盈/强度/倾角或外设五金接口时，先做物理计算与约束校核，先输出 2D 叠图或方案对比图经用户拍板，再动 3D 建模。
 4. **先测关键参数，后打整件/发工厂**：高风险配合与工艺参数先用极简省料小样（或本地桌面 3D 打印 1:1 验证件）锁定，再全量打印或外发工厂下单。
@@ -48,13 +48,13 @@ Task Progress:
 ### Stage 0：立项、目标澄清与制造工艺选型
 
 - 明确产品目标、使用场景、成品尺寸范围、外观/质感要求、预算与预计产量。
-- 与用户共同讨论选择主/辅生产工艺与目标平台（参考 [process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md) 选型表），确定自制与外发边界。
+- **建模软件路线 + 制造工艺双选型**：根据三维形体类型匹配建模软件与源头架构（参考 [modeling_routes_by_form.md](references/modeling_routes_by_form.md) 选型表；中途切换建模工具时封存旧工程作只读参考，严禁用旧脚本覆盖新主模），并与用户共同选定主/辅生产工艺与目标平台（参考 [process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md)）。
 - **AI 自动无感开局**：检测到项目根目录尚无 `PROJECT_RECORD.md` / `AGENTS.md` 时，Agent **立即自动运行** [freeze_guard.py](scripts/freeze_guard.py) 的 `bootstrap`（或直接按 [resources/](resources/) 模板落盘；极简小单件加 `--lite`），自动生成填好项目名与当天日期的 `PROJECT_RECORD.md`、`AGENTS.md`、`params.json`、`calibration_history.json`、`freeze_manifest.json` 与 `_changes/` 目录，并将用户已口述的目标直接写入 `PROJECT_RECORD.md`，全程零人工配置。
-- **Exit Gate**：目标范围、选定工艺与平台已写入 `PROJECT_RECORD.md`。
+- **Exit Gate**：目标范围、选定建模软件路线（及主模型路径/比例）与制造工艺已写入 `PROJECT_RECORD.md`。
 
 ### Stage 1：资料、数据、外设约束调研与方案确认（先图后模）
 
-- 收集权威数据、标准件规格、五金/电子器件图纸及外部安装面约束（如孔距网格、安装板厚、间隙包络），并按**零件角色四分法**明确归类：自制制造件、平面切割件、外购标准件（`buy`，入 BOM 且参与干涉检查）、外部参照环境（`reference`，如桌沿/PCB/安装面，仅视觉展示并用显式间隙校核、不计干涉）。
+- 收集权威数据、标准件规格、五金/电子器件图纸及外部安装面约束（如孔距网格、安装板厚、间隙包络），并按**零件角色四分法**明确归类：自制制造件、平面切割件、外购标准件（`buy`，入 BOM 且参与干涉检查）、外部参照环境（`reference`，如桌沿/PCB/安装面，仅视觉展示并用显式间隙校核、不计干涉）。建筑/复刻/缩比项目须明确证据分级（实测 / 原图配准 / 照片推定 / 工艺折中），用双独立尺寸交叉校核比例并提前换算缩比后的最薄特征壁厚。
 - **外购件来料实测（Incoming COTS Measurement）**：关键配合外购件（`buy`，如磁铁、紧固件、轴承、PCB、亚克力/板材）严禁盲信电商或规格书“标称值”，须用卡尺实测真实尺寸包络（薄小件采用**多枚叠测取均值**），在 `params.json` 中同时记录标称值与实测值，盲孔深/沉槽/卡槽一律按**实测值 + 余量**设计。
 - 进行必要的第一性原理校核（重心/防倾覆、受力、散热、线束/FPC 走线通道与防夹线、公差基准面统一、装配可达性）。
 - 输出 2D 布局图、叠图对比方案或关键截面示意图，供用户拍板确认。
@@ -69,7 +69,7 @@ Task Progress:
 
 ### Stage 3：参数化建模与迭代修改
 
-- 保留干净分层源头（造型/底胚与工程配合特征分离），避免在旧成品上反复打补丁。
+- **按建模路线采用非破坏源头架构**（详见 [modeling_routes_by_form.md](references/modeling_routes_by_form.md)）：**单主模型增量路线**（如 Rhino 唯一 `.3dm` / 原生 CAD）将参考层、控制线层、独立构件层与工艺派生层严格分离，按稳定对象 ID 局部改构件（先在 `Temp/` 试算回读并轮换 `Archive/` 回退副本，防覆盖未保存窗口；造型迭代期仅将旧切片/CAM 标为 `STALE` 暂不重跑）；**代码参数化路线**保留干净底胚与配合特征分离，支持 `--only` 白名单局部重算。
 - **零件角色显式分层**：建模时区分制造件、平面切割件（保持恒定轮廓便于 1:1 展开）、外购件（`buy`）与参照物（`reference`）。
 - **参数边界压测（Limits Gate）**：核心可调参数（壁厚、配合间隙、孔径等）在改动后或发版前测试 min/max 极值组合，提前捕获倒角/薄壁/布尔失效。
 - 当用户一次提出多个修改意见时，遵循**对外批处理、对内原子化**：拆单声明文件/区域白名单 → 逐项局部重算（`--only`）→ 用内置 [freeze_guard.py](scripts/freeze_guard.py) 执行 `verify` 校验冻结锁并跑 3D Diff → 渲染 45° 改前/改后近景对比图自检 → 独立小步 `git commit`。
@@ -78,8 +78,8 @@ Task Progress:
 
 ### Stage 4：全方位检查（几何 / 总装视觉 / 工艺 DFM）
 
-- **几何、间隙断言与拆装路径底线**：水密、单位正确（mm）、贴合/配合面清晰、无破面重面、无残余幽灵特征（删掉的功能连同负形凹坑/凸台一并清理）。关键配合面标明显式间隙上下限断言；活动件或紧凑装配须沿运动行程与装入/拆出路径（含螺丝刀/手/工具可达性）采样核查干涉；对导出的 STEP / STL / 3MF / DXF 执行**回读复核（Verify Gate）**，确认闭合性、单位与体积/包围盒与设计源一致，防止导出器静默损坏。
-- **总装视觉巡检**：同步输出合并总装检查模型（如完整装配体 STL/STEP）供视口（如 Rhino）全局转看，辅以关键部位截面与 45° 近景特写。
+- **几何、间隙断言与拆装路径底线**：水密、单位正确（mm）、贴合/配合面清晰、无破面重面、无残余幽灵特征（删掉的功能连同负形凹坑/凸台一并清理）。关键配合面标明显式间隙上下限断言；活动件或紧凑装配须沿运动行程与装入/拆出路径（含螺丝刀/手/工具可达性）采样核查干涉；对导出的 STEP / STL / 3MF / DXF 执行**回读复核（Verify Gate）**，确认闭合性、单位与体积/包围盒与设计源一致，防止导出器静默损坏。自由曲面与建筑拆件须加做曲面光顺性采样/反射线检查（排查夹窄、鼓包、反弯）及逐件 `Isolate` 构件归属检查；下游验证按「实体闭合 → 网格转化 → 切片/CAM 仿真 → 实物试制」四层分开如实报告。
+- **总装与视口视觉巡检**：单主模型路线（如 Rhino）直接在可见窗口打开/复用最新主模并停在合适命名视角供单选审阅；脚本生成路线同步输出合并总装检查模型（STL/STEP）辅以截面与 45° 近景特写。
 - **按工艺加载专项检查清单**：
   - 桌面 3D 打印 → [references/process_fdm_desktop.md](references/process_fdm_desktop.md)
   - 工厂外发（工业 3D 打印 / CNC / 钣金） → [references/process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md)
@@ -116,6 +116,7 @@ Task Progress:
 
 | 需要做什么 | 读取文件 |
 |---|---|
+| 按三维形体选建模软件路线（Rhino / CAD / Blender / 代码管线）或切换建模工具 | [references/modeling_routes_by_form.md](references/modeling_routes_by_form.md) |
 | 维护项目记录、冻结锁、实验账本、批量拆单与跨会话合流 | [references/project_record_protocol.md](references/project_record_protocol.md) |
 | 使用桌面 FDM 3D 打印（公差、切片、小样、G-code 核验） | [references/process_fdm_desktop.md](references/process_fdm_desktop.md) |
 | 工艺选型或外发加工（工业 3D 打印 / CNC / 钣金） | [references/process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md) |

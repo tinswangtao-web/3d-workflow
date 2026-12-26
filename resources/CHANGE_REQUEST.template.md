@@ -4,7 +4,7 @@
 
 - **status**：`DRAFT | APPROVED | MERGED | DROPPED`
 - **owner_session**：`<来源会话 ID> / YYYY-MM-DD`
-- **target_version**：`<可选，如 v1.2 / M18.3>`
+- **target_version**：`<可选，如 v1.2 / r2>`
 - **merged_commit**：`<合入后由「执行」会话回填 commit 短哈希>`
 
 ---

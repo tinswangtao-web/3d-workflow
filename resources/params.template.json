@@ -3,6 +3,12 @@
   "project": "<project-name>",
   "version": "v0.1.0",
   "units": "mm",
+  "modeling": {
+    "route": "single_master_3dm_or_parametric_cad_or_code_pipeline",
+    "primary_tool": "Rhino 9 / FreeCAD / Build123d / Blender",
+    "master_file": null,
+    "scale_ratio": "1:1"
+  },
   "manufacturing": {
     "primary_process": "desktop_fdm",
     "secondary_process": "none",
