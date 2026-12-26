@@ -2,7 +2,7 @@
 """Zero-dependency SHA-256 asset freeze guard and bootstrapper for physical hardware projects.
 
 Subcommands:
-  bootstrap Auto-scaffold PROJECT_RECORD.md, AGENTS.md, JSON templates, and _changes/.
+  bootstrap Auto-scaffold PROJECT_RECORD.md, AGENTS.md, JSON templates, References/, and _changes/.
   init      Create a new freeze_manifest.json if it does not exist.
   lock      Record SHA-256, size (and binary STL volume/bbox) for target assets.
   unlock    Remove assets from locked_assets and append an audit entry to unlock_log.
@@ -244,12 +244,13 @@ def cmd_bootstrap(args: argparse.Namespace) -> int:
         print(f"[CREATED] {dst_name}")
 
     if not args.lite:
-        changes_dir = root / "_changes"
-        if changes_dir.is_dir():
-            print("[SKIP] _changes/ already exists")
-        else:
-            changes_dir.mkdir(parents=True, exist_ok=True)
-            print("[CREATED] _changes/")
+        for dir_name in ("References", "_changes"):
+            target_dir = root / dir_name
+            if target_dir.is_dir():
+                print(f"[SKIP] {dir_name}/ already exists")
+            else:
+                target_dir.mkdir(parents=True, exist_ok=True)
+                print(f"[CREATED] {dir_name}/")
 
     if args.init_git and not (root / ".git").exists():
         try:
@@ -444,7 +445,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_boot = sub.add_parser(
         "bootstrap",
-        help="Auto-scaffold PROJECT_RECORD.md, AGENTS.md, JSON sources, and _changes/.",
+        help="Auto-scaffold PROJECT_RECORD.md, AGENTS.md, JSON sources, References/, and _changes/.",
     )
     p_boot.add_argument("--root", default=None, help="Target project root (defaults to cwd).")
     p_boot.add_argument("--project", default=None, help="Project name (defaults to folder name).")

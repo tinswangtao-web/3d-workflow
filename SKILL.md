@@ -1,6 +1,6 @@
 ---
 name: 3d-workflow
-description: Universal end-to-end physical product development and manufacturing workflow covering ideation, geometry-based 3D modeling tool routing (Rhino/.3dm NURBS, parametric B-Rep CAD, Blender mesh/sculpt, SketchUp/AutoCAD, or Python geometry pipelines), manufacturing process selection (desktop 3D printing, industrial 3D printing, CNC machining, sheet metal, 2D laser/CNC flat-cutting), modeling, key-parameter testing, full inspection, pilot production, final release, and per-project decision/freeze records. Use whenever starting, planning, switching modeling tools, iterating, inspecting, manufacturing, or reviewing any physical hardware/3D product project, or when the user invokes 3D-workflow or end-of-day workflow review.
+description: Universal end-to-end physical product development and manufacturing workflow covering ideation, real-world subject & benchmark reference research, geometry-based 3D modeling tool routing (Rhino/.3dm NURBS, parametric B-Rep CAD, Blender mesh/sculpt, SketchUp/AutoCAD, or Python geometry pipelines), manufacturing process selection (desktop 3D printing, industrial 3D printing, CNC machining, sheet metal, 2D laser/CNC flat-cutting), modeling, key-parameter testing, full inspection, pilot production, final release, and per-project decision/freeze records. Use whenever starting, planning, switching modeling tools, iterating, inspecting, manufacturing, or reviewing any physical hardware/3D product project, or when the user invokes 3D-workflow or end-of-day workflow review.
 ---
 
 # 3D-workflow
@@ -23,7 +23,7 @@ description: Universal end-to-end physical product development and manufacturing
 
 ## 六条通用核心原则
 
-1. **按形选工具、按需选工艺（先定路线后动手）**：立项时根据三维形体特征匹配最顺手的建模软件/几何内核（自由曲面/建筑走 Rhino `.3dm`、规则机械件走参数化 B-Rep CAD、有机雕塑走 Blender、数据分块走代码管线，或造型+工程混合路线），并共同评估桌面 3D 打印、工业 3D 打印、CNC、钣金、平面切割及组合工艺，绝不拿单一工具或单一工艺硬套所有形体。
+1. **先分析项目与参考、再定技术路线、最后动手**：立项先查现实中是否存在该对象并收齐完整一手参考资料；若为全新原创则先检索同类商业/开源标杆项目拆解借鉴；吃透项目形体与构造后，再匹配建模软件路线（Rhino `.3dm` / 参数化 CAD / Blender / 代码管线）与制造工艺（桌面 3DP / 工业 3DP / CNC / 钣金 / 平面切割），严禁凭印象脑补或跳过路线分析直接动手建模。
 2. **单一真源 + 独立项目记录**：具体尺寸、公差、BOM 与定稿状态全部留在项目自身记录与真源文件中，禁止硬编码进代码/图纸，也绝不污染本技能。
 3. **物理与外设前置 + 先图后模**：涉及过盈/强度/倾角或外设五金接口时，先做物理计算与约束校核，先输出 2D 叠图或方案对比图经用户拍板，再动 3D 建模。
 4. **先测关键参数，后打整件/发工厂**：高风险配合与工艺参数先用极简省料小样（或本地桌面 3D 打印 1:1 验证件）锁定，再全量打印或外发工厂下单。
@@ -36,8 +36,8 @@ description: Universal end-to-end physical product development and manufacturing
 
 ```text
 Task Progress:
-- [ ] Stage 0: 立项、目标澄清与制造工艺选型
-- [ ] Stage 1: 资料、数据、外设约束调研与方案确认（先图后模）
+- [ ] Stage 0: 项目本体分析与参考资料深挖（现实原型考证 / 同类标杆检索）
+- [ ] Stage 1: 技术路线选型、外设实测与方案确认（选建模工具 + 选制造工艺 + 先图后模）
 - [ ] Stage 2: 关键参数测试（小样标定 Gate）
 - [ ] Stage 3: 参数化建模与迭代修改
 - [ ] Stage 4: 全方位检查（几何 / 总装视觉 / 工艺 DFM）
@@ -45,20 +45,22 @@ Task Progress:
 - [ ] Stage 6: 定稿归档与交付
 ```
 
-### Stage 0：立项、目标澄清与制造工艺选型
+### Stage 0：项目本体分析与参考资料深挖（现实原型考证 / 同类标杆检索）
 
+- **AI 自动无感开局**：检测到项目根目录尚无 `PROJECT_RECORD.md` / `AGENTS.md` 时，Agent **立即自动运行** [freeze_guard.py](scripts/freeze_guard.py) 的 `bootstrap`（或直接按 [resources/](resources/) 模板落盘；极简小单件加 `--lite`），自动生成填好项目名与当天日期的 `PROJECT_RECORD.md`、`AGENTS.md`、`params.json`、`calibration_history.json`、`freeze_manifest.json`、`References/` 与 `_changes/` 目录，全程零人工配置。
 - 明确产品目标、使用场景、成品尺寸范围、外观/质感要求、预算与预计产量。
-- **建模软件路线 + 制造工艺双选型**：根据三维形体类型匹配建模软件与源头架构（参考 [modeling_routes_by_form.md](references/modeling_routes_by_form.md) 选型表；中途切换建模工具时封存旧工程作只读参考，严禁用旧脚本覆盖新主模），并与用户共同选定主/辅生产工艺与目标平台（参考 [process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md)）。
-- **AI 自动无感开局**：检测到项目根目录尚无 `PROJECT_RECORD.md` / `AGENTS.md` 时，Agent **立即自动运行** [freeze_guard.py](scripts/freeze_guard.py) 的 `bootstrap`（或直接按 [resources/](resources/) 模板落盘；极简小单件加 `--lite`），自动生成填好项目名与当天日期的 `PROJECT_RECORD.md`、`AGENTS.md`、`params.json`、`calibration_history.json`、`freeze_manifest.json` 与 `_changes/` 目录，并将用户已口述的目标直接写入 `PROJECT_RECORD.md`，全程零人工配置。
-- **Exit Gate**：目标范围、选定建模软件路线（及主模型路径/比例）与制造工艺已写入 `PROJECT_RECORD.md`。
+- **现实原型考证 vs 同类标杆检索（强制前置，严禁脑补）**：
+  - **若现实中已存在该项目/原型**（如真实建筑、经典器物、地理对象、既有设备配件）：主动检索并归集**完整参考资料**至 `References/`（权威平立剖图纸/测绘数据、多视角与内部实景照片、真实总体与局部基准尺寸、材质与构造交接逻辑），明确证据分级（一手图纸/官方数据 / 实测 / 照片推定 / 他人转绘）并标出资料缺失或冲突处。
+  - **若现实中不存在同款（全新原创项目）**：主动检索**类似或可参考的成熟项目**（商业标杆产品、Printables / MakerWorld / GrabCAD / GitHub 开源项目、相似机械机构或分件连接方案），拆解并提炼其比例尺度、拆件藏五金手法与已知避坑点。
+- **Exit Gate**：项目需求澄清完毕，现实原型完整参考资料（或原创项目的同类参考拆解）已归集写入 `PROJECT_RECORD.md`，未完成参考调研前不盲定工具、不动手建模。
 
-### Stage 1：资料、数据、外设约束调研与方案确认（先图后模）
+### Stage 1：技术路线选型、外设实测与方案确认（先图后模）
 
-- 收集权威数据、标准件规格、五金/电子器件图纸及外部安装面约束（如孔距网格、安装板厚、间隙包络），并按**零件角色四分法**明确归类：自制制造件、平面切割件、外购标准件（`buy`，入 BOM 且参与干涉检查）、外部参照环境（`reference`，如桌沿/PCB/安装面，仅视觉展示并用显式间隙校核、不计干涉）。建筑/复刻/缩比项目须明确证据分级（实测 / 原图配准 / 照片推定 / 工艺折中），用双独立尺寸交叉校核比例并提前换算缩比后的最薄特征壁厚。
-- **外购件来料实测（Incoming COTS Measurement）**：关键配合外购件（`buy`，如磁铁、紧固件、轴承、PCB、亚克力/板材）严禁盲信电商或规格书“标称值”，须用卡尺实测真实尺寸包络（薄小件采用**多枚叠测取均值**），在 `params.json` 中同时记录标称值与实测值，盲孔深/沉槽/卡槽一律按**实测值 + 余量**设计。
-- 进行必要的第一性原理校核（重心/防倾覆、受力、散热、线束/FPC 走线通道与防夹线、公差基准面统一、装配可达性）。
-- 输出 2D 布局图、叠图对比方案或关键截面示意图，供用户拍板确认。
-- **Exit Gate**：关键数据来源锁定、外设约束零冲突、方案图经用户确认。
+- **建模软件路线 + 制造工艺双选型**：基于 Stage 0 查明的真实三维形体特征与构造难度，匹配最顺手的建模软件与源头架构（参考 [modeling_routes_by_form.md](references/modeling_routes_by_form.md)；中途切换建模工具时封存旧工程作只读参考，严禁用旧脚本覆盖新主模），并共同选定主/辅生产工艺与目标平台（参考 [process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md)）。
+- **零件角色四分法与比例/壁厚预校核**：明确归类自制制造件、平面切割件、外购标准件（`buy`，入 BOM 且计干涉）、外部参照环境（`reference`，仅视觉展示与显式间隙校核）；缩比复刻项目用双独立尺寸交叉校核比例（`1:N`）并提前换算缩比后的最薄特征壁厚。
+- **外购件来料实测（Incoming COTS Measurement）**：关键配合外购件（`buy`，如磁铁、紧固件、轴承、PCB、板材）严禁盲信电商或规格书“标称值”，须用卡尺实测真实尺寸包络（薄小件采用**多枚叠测取均值**），在 `params.json` 中同时记录标称值与实测值，盲孔深/沉槽/卡槽一律按**实测值 + 余量**设计。
+- 进行第一性原理校核（重心/防倾覆、受力、散热、线束/FPC 走线通道与防夹线、公差基准面统一、装配可达性），输出 2D 布局图、分件方案图或关键剖面叠图供用户拍板确认。
+- **Exit Gate**：建模软件路线、制造工艺、外设约束与 2D/分件方案图全部经用户拍板确认并写入 `PROJECT_RECORD.md`（拍板前严禁直接动 3D 建模）。
 
 ### Stage 2：关键参数测试（小样标定 Gate）
 
@@ -104,7 +106,7 @@ Task Progress:
 
 | 用户自然语言表达 | AI 后台自动完成的动作 |
 |---|---|
-| *“我想做个 XXX / 开个新项目…”* | 自动运行 `bootstrap` 建齐项目档案与 `AGENTS.md`，写入已知目标，拉出工艺选型建议与待确认问题（Stage 0/1） |
+| *“我想做个 XXX / 开个新项目…”* | 自动运行 `bootstrap` 建齐项目档案与 `References/`，**先检索现实中是否有该原型并收齐参考资料（无同款则找同类可参考项目），完成项目分析后再给出建模软件 + 制造工艺技术路线建议** |
 | *直接提想法 / 报实测数据（如“磁铁实厚 1.68，中档略松”）* | 自动更新 `params.json` / 实验账本，默认以「设计」角色出对比图或独立小样，拍板后自动写入 `_changes/` |
 | *“正式改模吧 / 合入主线 / 按执行走”* | 切换「执行」角色，扫 `_changes/` 跑耦合审计，逐单改模 + `verify` + 3D Diff + 45° 近景图 + `git commit` + 输出总装检查模型 |
 | *“这几个没问题，锁死 / 定稿”* | 自动执行 `freeze_guard.py lock` 锁入 `freeze_manifest.json` 并更新 `PROJECT_RECORD.md` |
