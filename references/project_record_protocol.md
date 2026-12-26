@@ -25,7 +25,9 @@ python <skill_dir>/scripts/freeze_guard.py bootstrap --root <project_dir> --proj
 
 ### 核心 JSON 字段约定
 
-- **`params.json`**：外购件（`buy`）同时保留 `nominal_mm`（标称值）与卡尺实测 `measured_mm`（及测量方式 `measurement_method`），配合孔深/槽宽一律基于实测值设计。
+- **`params.json`**：外购件（`buy`）同时保留 `nominal_mm`（标称值）与卡尺实测 `measured_mm`（及测量方式 `measurement_method`），配合孔深/槽宽一律基于实测值设计。多零件或运动机构项目可按需填写以下可选紧凑契约字段：
+  - `parts`：零件元数据列表（建议含 `id`、`role`、制造贴床基准面 `lies_on`、父级随动件 `parent_part`、同件复用来源 `reuse_of`、手性镜像平面 `mirror_plane`（`XY`/`XZ`/`YZ`）及运动信息 `kinematics`（平移方向/转轴与行程上下限））；
+  - `mates`：装配配合契约列表（`type` 取 `rigid` / `face_to_face` / `coaxial` / `revolute` / `linear` / `cylindrical` / `ball`，并记录基准面/轴线与目标间隙）。
 - **`calibration_history.json`**：`entries` 每条记录含 `id`、`date`、`version`、`feature`、`process_or_hardware`、`material`、`slicer_or_process_params`、`geometry_params`、`verdict`、`frozen`、`root_cause` 和 `notes`。在 `frozen_parameters` 以特征名记录 `source_entry`、`reason` 和 `snapshot`，关联已确认的实测结果。未知值留空。
 - **`freeze_manifest.json`**：每项锁定资产记录 `sha256`、`size_bytes`、`locked_at` 与 `reason`；二进制 STL 自动附带 `triangles`、`vol_mm3`、`bbox_mm`；解锁操作须记录进 `unlock_log`。
 
@@ -59,6 +61,26 @@ python <skill_dir>/scripts/freeze_guard.py bootstrap --root <project_dir> --proj
 3. **造型**。按问题选择相同投影、剖面、反射线、装配视角或局部近景。45° 仅在能清晰显示变化时使用。记录取样位置、数量、容差与实测偏差，不把抽查结果写成全域零位移。详见 [建筑与曲面验收](modeling_routes_by_form.md)。
 
 **发版前附加守门（Limits & Verify）**：涉及核心可调参数结构修改或发版前，补充执行两项自动化检查：（a）**参数边界压测（Limits）**——验证核心参数 min/max 组合不引发倒角/布尔报错；（b）**导出文件回读复核（Verify）**——重新读回导出的 STEP / STL / 3MF / DXF 校验闭合性、单位与包围盒/体积一致性。
+
+### 3.1 双轨 QA 仲裁、四层失败归因与熔断机制
+
+1. **双轨报告与状态分离**：
+   - **硬几何轨**：水密/开放边、单位、关键特征尺寸（含布尔前中间测量）、间隙上下限、动态行程干涉、导出回读一致性；
+   - **视觉语义轨**：仅在实际查看过渲染图或 CAD 视口时填写 `VERIFIED` 或 `FAILED`（附具体视角索引或截图引用）；未看图或无视觉能力时一律标为 `UNVERIFIED`，不得凭文本/代码推测外观合格。
+2. **仲裁与反幻觉铁律**：
+   - 渲染视图与硬几何测量冲突时，**以硬几何测量为准**（渲染器可能存在深度缓冲或透视误差）；
+   - 任何 `ACCEPT`（放行）或 `HALT`（判定不可行/需求冲突）决定，必须至少引用 **2 条具体硬证据**（如实测值、视图观察、约束条款、小样记录）；无硬证据时退回保守修复/待测，**严禁在未做实物/工程验证时宣称“结实 / 安全 / 已测试”**；
+   - 因内核或工艺限制留下的局部降级（如圆角半径自动降级），必须显式标记为 `DEGRADED` 并说明影响，不得混同为干净通过。
+3. **四层失败定向归因路由**：
+
+| 责任层 | 路由动作 | 典型表现 |
+|---|---|---|
+| 拆件 / 接口层 | `Recompose`（回 Stage 1 重构分件） | 零件拆分不合理、缺失装配接口、无法拆装 |
+| 装配 / 配合层 | `Remate`（仅调装配位姿/轴线/间隙） | 浮空、穿插、轴线未对齐、活动行程撞件 |
+| 单件几何层 | `Remodel Part`（白名单局部修该件） | 缺特征、孔径/尺寸偏差、壁厚/倒角错（若为复用源件，级联更新依赖实例与镜像件） |
+| 脚本 / 内核层 | `Repair / Degrade`（修脚本或标记降级） | 执行报错、导出损坏、内核持续拒绝大半径圆角等 |
+
+4. **连续失败熔断**：同一几何特征或操作连续失败 **3 次**即停止重复试错，退回能满足核心功能的最简可靠几何或标记 `DEGRADED` 交由用户决策，并记录失败原因供后续规避。
 
 ---
 

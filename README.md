@@ -40,6 +40,8 @@
 | 人物生物雕塑 / 有机肌理摆件 | **Blender `bpy` / 数字雕刻**（可与 Rhino/CAD 混合作分件配合） | 纯净雕塑层 + 独立工程配合层 |
 | 空间推敲 / 家具木作 / 平面套料开料 | **SketchUp + AutoCAD（DWG/DXF）** | 体块草图 + 1:1 展开刀路 |
 
+> **按需可选的自动化 Text-to-CAD 加速器**：≤12 件的滑块交互式桌面 3DP 原型可按需选用 [Open Maker](https://github.com/afterlight-engineering/open-maker)（AGPL-3.0）；规则机械单件、标准运动副装配或需导出 `URDF` 仿真的项目可按需选用 [Multi-Agent-CAD / MAC](https://github.com/Pan-Chera/Multi-Agent-CAD)（MIT）。两者均不绑定主工作流，输出仍须回到本流程完成实测、小样标定、DFM 与冻结门控。
+
 ---
 
 ## 核心解决的 6 大硬件研发痛点
@@ -85,7 +87,7 @@ flowchart TD
 | [resources/PROJECT_RECORD.template.md](resources/PROJECT_RECORD.template.md) | 单项目一页总览记录模板 |
 | [resources/PROJECT_AGENTS.template.md](resources/PROJECT_AGENTS.template.md) | 新项目根目录 `AGENTS.md` 常驻守门规则模板 |
 | [resources/CHANGE_REQUEST.template.md](resources/CHANGE_REQUEST.template.md) | 并行「设计」会话待执行清单 `_changes/*.md` 模板 |
-| [resources/params.template.json](resources/params.template.json) | 单一参数与 BOM 真源模板（含 `nominal_mm` / `measured_mm`） |
+| [resources/params.template.json](resources/params.template.json) | 单一参数与 BOM 真源模板（含 `nominal_mm` / `measured_mm` 及可选 `parts` / `mates` 多件契约） |
 | [resources/calibration_history.template.json](resources/calibration_history.template.json) | 持久化实验账本模板（兼容桌面切片与外发工艺参数） |
 | [resources/freeze_manifest.template.json](resources/freeze_manifest.template.json) | 资产级 SHA-256 固化锁清单模板 |
 | [scripts/freeze_guard.py](scripts/freeze_guard.py) | 零依赖 Python 自动开局与资产冻结守门 CLI（支持二进制 STL 体积/包围盒采集） |

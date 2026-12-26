@@ -17,5 +17,7 @@
   "dimensions": {},
   "tolerances": {},
   "bom_buy": [],
-  "reference_envelopes": []
+  "reference_envelopes": [],
+  "parts": [],
+  "mates": []
 }
