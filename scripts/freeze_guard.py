@@ -13,6 +13,7 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import datetime as dt
 import glob
 import hashlib
@@ -136,7 +137,8 @@ def load_manifest(path: Path) -> dict[str, Any]:
         print(f"[ERROR] Manifest root must be a JSON object: {path}", file=sys.stderr)
         sys.exit(2)
     data.setdefault("schema_version", "1.0")
-    data.setdefault("locked_assets", {})
+    if not isinstance(data.get("locked_assets"), dict) or not isinstance(data.get("unlock_log", []), list):
+        raise ValueError(f"Invalid manifest structure: {path}")
     data.setdefault("unlock_log", [])
     return data
 
@@ -168,8 +170,6 @@ def expand_targets(patterns: list[str], root: Path) -> list[Path]:
             p = candidate if candidate.is_absolute() else (root / candidate)
             if p.exists():
                 matches = [p]
-            elif candidate.exists():
-                matches = [candidate]
         if not matches:
             print(f"[ERROR] No file matched: {raw}", file=sys.stderr)
             sys.exit(2)
@@ -225,15 +225,19 @@ def cmd_bootstrap(args: argparse.Namespace) -> int:
         if not src_path.is_file():
             print(f"[ERROR] Template missing: {src_path}", file=sys.stderr)
             return 2
-        if dst_path.exists() and not args.force:
+        if dst_path.exists() and (not args.force or dst_name.endswith(".json")):
             print(f"[SKIP] {dst_name} already exists")
             continue
         text = src_path.read_text(encoding="utf-8")
-        text = (
-            text.replace("<项目名称>", project_name)
-            .replace("<project-name>", project_name)
-            .replace("YYYY-MM-DD", today)
-        )
+        if dst_name.endswith(".json"):
+            payload = json.loads(text)
+            payload["project"] = project_name
+            if "updated_at" in payload:
+                payload["updated_at"] = today
+            atomic_write_json(dst_path, payload)
+            print(f"[CREATED] {dst_name}")
+            continue
+        text = text.replace("YYYY-MM-DD", today).replace("<项目名称>", project_name)
         dst_path.parent.mkdir(parents=True, exist_ok=True)
         tmp_path = dst_path.with_suffix(dst_path.suffix + ".tmp")
         with tmp_path.open("w", encoding="utf-8", newline="\n") as fh:
@@ -273,7 +277,7 @@ def cmd_bootstrap(args: argparse.Namespace) -> int:
 
 
 def cmd_init(args: argparse.Namespace) -> int:
-    manifest_path = Path(args.manifest).resolve()
+    manifest_path = (resolve_root(args) / args.manifest).resolve()
     if manifest_path.exists():
         print(f"[OK] Manifest already exists: {manifest_path}")
         return 0
@@ -292,11 +296,18 @@ def cmd_init(args: argparse.Namespace) -> int:
 
 def cmd_lock(args: argparse.Namespace) -> int:
     root = resolve_root(args)
-    manifest_path = Path(args.manifest).resolve()
+    manifest_path = (resolve_root(args) / args.manifest).resolve()
     data = load_manifest(manifest_path)
     targets = expand_targets(args.files, root)
     locked = data["locked_assets"]
     locked_at = utc_today()
+
+    # Preflight the entire batch before recording any new baseline.
+    existing = {os.path.normcase(str((root / key).resolve())) for key in locked}
+    for path in targets:
+        if os.path.normcase(str(path)) in existing:
+            print(f"[ERROR] Already locked: {path}. Verify or explicitly unlock first.", file=sys.stderr)
+            return 2
 
     for path in targets:
         rel = normalize_rel_path(path, root)
@@ -323,7 +334,7 @@ def cmd_lock(args: argparse.Namespace) -> int:
 
 def cmd_unlock(args: argparse.Namespace) -> int:
     root = resolve_root(args)
-    manifest_path = Path(args.manifest).resolve()
+    manifest_path = (resolve_root(args) / args.manifest).resolve()
     data = load_manifest(manifest_path)
     locked = data["locked_assets"]
     unlock_log = data["unlock_log"]
@@ -354,35 +365,44 @@ def cmd_unlock(args: argparse.Namespace) -> int:
     return 0
 
 
-def print_git_and_changes(root: Path) -> None:
+def workspace_errors(root: Path) -> list[str]:
+    errors = []
     try:
         res = subprocess.run(
-            ["git", "-C", str(root), "status", "-sb"],
+            ["git", "-C", str(root), "status", "--porcelain=v1", "--untracked-files=all"],
+            encoding="utf-8", errors="replace",
             capture_output=True,
             text=True,
             check=False,
         )
-        if res.returncode == 0 and res.stdout.strip():
-            print("--- git status -sb ---")
-            print(res.stdout.strip())
-    except OSError:
-        pass
+        if res.returncode:
+            errors.append("Git status unavailable: " + res.stderr.strip())
+        elif res.stdout.strip():
+            errors.append("Uncommitted changes:\n" + res.stdout.rstrip())
+    except OSError as exc:
+        errors.append(f"Git status unavailable: {exc}")
 
     pending = list_pending_changes(root)
     if pending:
-        print(f"--- pending _changes/ ({len(pending)}) ---")
-        for item in pending:
-            print(f"  - {item}")
+        errors.append("Pending requests: " + ", ".join(pending))
+    return errors
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
     root = resolve_root(args)
-    manifest_path = Path(args.manifest).resolve()
+    manifest_path = (resolve_root(args) / args.manifest).resolve()
     data = load_manifest(manifest_path)
     locked = data["locked_assets"]
     errors: list[str] = []
 
+    if manifest_path.with_name(manifest_path.name + ".lock").exists():
+        errors.append("Manifest writer active or stale lock present")
+    if not locked and not args.allow_empty:
+        errors.append("Empty manifest. No assets are frozen.")
     for rel, meta in sorted(locked.items()):
+        if not isinstance(meta, dict):
+            errors.append(f"INVALID ENTRY: {rel}")
+            continue
         asset_path = Path(rel) if Path(rel).is_absolute() else (root / rel)
         if not asset_path.is_file():
             errors.append(f"MISSING: {rel}")
@@ -402,21 +422,24 @@ def cmd_verify(args: argparse.Namespace) -> int:
             )
 
     if args.check_git:
-        print_git_and_changes(root)
+        errors.extend(workspace_errors(root))
 
     if errors:
-        print(f"[FAIL] {len(errors)} frozen asset violation(s) detected:", file=sys.stderr)
+        print(f"[FAIL] {len(errors)} verification issue(s):", file=sys.stderr)
         for err in errors:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
+    if not locked:
+        print("[SKIP] No assets frozen. No asset integrity check performed.")
+        return 0
     print(f"[PASS] All {len(locked)} locked asset(s) verified unchanged.")
     return 0
 
 
 def cmd_status(args: argparse.Namespace) -> int:
     root = resolve_root(args)
-    manifest_path = Path(args.manifest).resolve()
+    manifest_path = (resolve_root(args) / args.manifest).resolve()
     data = load_manifest(manifest_path)
     locked = data["locked_assets"]
     print(f"Project : {data.get('project', '<unnamed>')}")
@@ -462,7 +485,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_boot.add_argument(
         "--force",
         action="store_true",
-        help="Overwrite existing scaffold files.",
+        help="Overwrite Markdown templates only. Existing JSON files are preserved.",
     )
     p_boot.set_defaults(func=cmd_bootstrap)
 
@@ -492,8 +515,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_verify.add_argument(
         "--check-git",
         action="store_true",
-        help="Also print git status -sb and unmerged _changes/*.md files.",
+        help="Fail on dirty/unavailable Git or pending _changes/*.md (strict preflight).",
     )
+    p_verify.add_argument("--allow-empty", action="store_true",
+                          help="Report SKIP instead of failing for an empty development manifest.")
     p_verify.set_defaults(func=cmd_verify)
 
     p_status = sub.add_parser("status", help="Show summary of locked assets and _changes/.")
@@ -504,10 +529,33 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+@contextmanager
+def manifest_writer(path: Path):
+    """Serialize cooperating writers across read, validate and atomic replace."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    marker = path.with_name(path.name + ".lock")
+    with marker.open("x", encoding="ascii") as handle:
+        handle.write(str(os.getpid()))
+    try:
+        yield
+    finally:
+        marker.unlink()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    return args.func(args)
+    if hasattr(args, "reason") and not args.reason.strip():
+        parser.error("A non-empty reason is required")
+    try:
+        if args.command in {"bootstrap", "init", "lock", "unlock"}:
+            path = (resolve_root(args) / getattr(args, "manifest", "freeze_manifest.json")).resolve()
+            with manifest_writer(path):
+                return args.func(args)
+        return args.func(args)
+    except (OSError, ValueError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

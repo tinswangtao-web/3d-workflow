@@ -20,11 +20,11 @@
 
 | 你对 AI 说什么 | AI 在后台自动替你完成什么 |
 |---|---|
-| *“我想做个 XXX，帮我开个新项目”* | 自动 `bootstrap` 建档（含 `References/`），**先查现实中是否有该项目并找齐完整参考资料（没有则找类似标杆项目参考），先分析项目，再给出建模软件 + 制造工艺技术路线建议，确认后再动手** |
+| *“我想做个 XXX，帮我开个新项目”* | 空白项目自动建档。先查原型或同类参考，再提出建模与工艺路线，确认后推进 |
 | *直接聊方案或报实测（如“磁铁实厚 1.68，中档有点松”）* | 保持默认「设计」角色（绝不碰正式主模与主 `params.json`）：在 `Temp/` 或独立小样目录试算、出对比图或复测小样，拍板后把实测数据与变更自动记入 `_changes/` 待执行清单 |
-| *“正式改模吧 / 按执行角色合入主线”* | 切换「执行」角色，扫 `_changes/` 做耦合审计，按白名单逐单改模 → `verify` 校验零误改 → 3D Diff + 45° 局部近景对比图 → 小步 `git commit` → 输出合并总装检查模型 |
-| *“这几个没问题，锁死 / 定稿”* | 自动调用 `freeze_guard.py lock` 把成品文件的 SHA-256（及 STL 体积/包围盒）锁入 `freeze_manifest.json`，并同步更新 `PROJECT_RECORD.md` |
-| *“收工复盘，顺便同步工作流”* | 把当日结论归档回当前项目，只提炼可跨项目复用的规律进化本仓库，并自动提交推送到 GitHub |
+| *“正式改模吧 / 按执行角色合入主线”* | 核对授权、依赖和基线，按范围改模。分别检查冻结文件、对象变化和局部特征，再审阅总装 |
+| *“这几个没问题，锁死 / 定稿”* | 记录已确认的对象、轮廓与接口。已验收的交付文件再用 `freeze_guard.py lock` 锁定 |
+| *“收工复盘，顺便同步工作流”* | 具体结论留在当前项目，仅按授权同步跨项目通用经验 |
 
 ---
 
@@ -56,19 +56,21 @@
 ## 三层解耦架构与七阶段门控流程
 
 - **通用工作流层**（本仓库 `3d-workflow`）：跨项目复用的阶段门控、角色隔离、守门检查与工艺 DFM 清单，绝不混入单个项目的具体尺寸。
-- **单项目记录层**（由 AI 在各项目根目录自动维护）：`PROJECT_RECORD.md` + `AGENTS.md` + `params.json` + `calibration_history.json` + `freeze_manifest.json` + `_changes/`。
+- **单项目记录层**：已有项目复用 README 等记录和原有参数源。空白项目按需使用 `PROJECT_RECORD.md`、`AGENTS.md`、`params.json`、`calibration_history.json`、`freeze_manifest.json` 与 `_changes/`。
 - **品类专项层**（按需扩展）：存放特定品类的独有工艺细节（如地图、外壳、机械传动专项 Skill）。
 
 ```mermaid
-flowchart LR
+flowchart TD
     S0["Stage 0: 项目分析与参考资料深挖"] --> S1["Stage 1: 技术路线选型(软件+工艺)与先图后模"]
     S1 --> S2["Stage 2: 关键参数小样标定"]
-    S2 --> S3["Stage 3: 参数化建模与原子迭代"]
+    S1 --> S3["Stage 3: 建模与局部迭代"]
+    S2 --> S4
     S3 --> S4["Stage 4: 几何、总装视觉与工艺 DFM"]
     S4 --> S5["Stage 5: 试生产与 FAI 首件归因"]
     S5 --> S6["Stage 6: SHA-256 冻结与定稿交付"]
 ```
 
+造型可与独立小样并行，待测配合先隔离。建筑改形以同投影叠图、剖面和关键接口为主。设计阶段只标记受影响的下游失效，试制按需更新，生产放行前完成相关工艺验证。
 ---
 
 ## 仓库目录结构
@@ -90,6 +92,14 @@ flowchart LR
 
 ---
 
+## 从旧版升级
+
+- 旧项目无需重新建档。请核对旧模板的示例实测记录和配件数据。新模板留空，`bootstrap --force` 仅覆盖 Markdown。
+- `verify` 遇到空清单默认失败。开发期可显式加 `--allow-empty`，此时返回 SKIP。核验时独立对照预期文件列表，脚本只检查已登记的文件。
+- `--check-git` 现在会拦截未提交修改、未跟踪文件、待处理的 `_changes/*.md` 和不可用的 Git。合流中可运行普通 `verify`，另行核对本轮差异、待办和被忽略的模型。
+- 重复 `lock` 拒绝整批。已锁文件要先获授权并 `unlock` 留痕，重新验收后再锁。相对清单路径现在与资产一样，以 `--root` 为基准，省略时使用当前目录。
+- 运行 `python -m unittest discover -s tests -v` 检查脚本行为。
+
 <details>
 <summary><b>附录：AI Agent 自动调用的底层脚本参考（人类无需手动执行）</b></summary>
 
@@ -102,7 +112,7 @@ python <skill_dir>/scripts/freeze_guard.py bootstrap --root <project_dir> --proj
 # 锁定已验收成品资产（自动采集二进制 STL 三角面数、体积与包围盒）
 python <skill_dir>/scripts/freeze_guard.py lock --manifest freeze_manifest.json --reason "实物试装通过" dist/*.stl
 
-# 校验锁定资产零字节变动（可选联查 git status 与未合流 _changes/）
+# 只验证已锁文件时用 verify。加 --check-git 会额外要求 Git 干净且无待处理清单
 python <skill_dir>/scripts/freeze_guard.py verify --manifest freeze_manifest.json --check-git
 
 # 授权修改时显式解锁并写入 unlock_log 审计日志

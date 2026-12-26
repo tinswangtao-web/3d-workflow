@@ -4,50 +4,18 @@
   "version": "v0.1.0",
   "units": "mm",
   "modeling": {
-    "route": "single_master_3dm_or_parametric_cad_or_code_pipeline",
-    "primary_tool": "Rhino 9 / FreeCAD / Build123d / Blender",
+    "route": null,
+    "primary_tool": null,
     "master_file": null,
-    "scale_ratio": "1:1"
+    "scale_ratio": null
   },
   "manufacturing": {
-    "primary_process": "desktop_fdm",
-    "secondary_process": "none",
-    "platform_or_machine": "Bambu Lab P1S / 0.4mm nozzle"
+    "primary_process": null,
+    "secondary_process": null,
+    "platform_or_machine": null
   },
-  "dimensions": {
-    "overall_length_mm": 100.0,
-    "overall_width_mm": 80.0,
-    "wall_thickness_mm": 2.4
-  },
-  "tolerances": {
-    "press_fit_clearance_mm": 0.08,
-    "snug_fit_clearance_mm": 0.15,
-    "sliding_fit_clearance_mm": 0.25
-  },
-  "bom_buy": [
-    {
-      "part_name": "Example neodymium magnet 6x2mm",
-      "role": "buy",
-      "nominal_mm": {
-        "diameter": 6.0,
-        "thickness": 2.0
-      },
-      "measured_mm": {
-        "diameter": null,
-        "thickness": null
-      },
-      "measurement_method": "digital caliper (stack 10 pcs and average thickness)",
-      "qty": 1
-    }
-  ],
-  "reference_envelopes": [
-    {
-      "name": "Example mounting grid",
-      "role": "reference",
-      "spec_mm": {
-        "hole_pitch": 40.0,
-        "keepout_margin": 5.0
-      }
-    }
-  ]
+  "dimensions": {},
+  "tolerances": {},
+  "bom_buy": [],
+  "reference_envelopes": []
 }
