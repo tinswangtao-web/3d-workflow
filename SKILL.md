@@ -75,7 +75,9 @@ Task Progress:
 - **零件角色显式分层**：建模时区分制造件、平面切割件（保持恒定轮廓便于 1:1 展开）、外购件（`buy`）与参照物（`reference`）。
 - **参数边界压测（Limits Gate）**：核心可调参数（壁厚、配合间隙、孔径等）在改动后或发版前测试 min/max 极值组合，提前捕获倒角/薄壁/布尔失效。
 - 当用户一次提出多个修改意见时，遵循**对外批处理、对内原子化**：拆单声明文件/区域白名单 → 逐项局部重算（`--only`）→ 用内置 [freeze_guard.py](scripts/freeze_guard.py) 执行 `verify` 校验冻结锁并跑 3D Diff → 渲染 45° 改前/改后近景对比图自检 → 独立小步 `git commit`。
-- **「设计 / 执行」双角色并行合流**：默认会话为**「设计」角色**（可多开并行：探索、绘图、在隔离目录做测试小样，拍板后生成 `_changes/` 独立待执行清单，不直改正式产物）；单一合流窗口为**「执行」角色**（扫 `_changes/` 做跨单耦合审计 → 按拓扑序逐单原子改正式产物并 `git commit` → 统一跑 1 次总装/切片/出图并刷新 `PROJECT_RECORD.md`）。动写前先跑防撞自检，双开改正式代码必须走 `git worktree`（详见 [project_record_protocol.md](references/project_record_protocol.md)）。
+- **「设计 / 执行」双角色严格二分**：
+  - **「设计」角色（默认，包揽除改正式主线外的全部工作，可多开并行）**：负责 Stage 0 参考考证（写 `References/`）、Stage 1 路线分析与 2D 方案图、Stage 2 独立目录测试小样、Stage 3 在 `Temp/` 候选副本做造型/参数试算，拍板后把方案与 `params_delta` 写入 `_changes/*.md`（唯一例外是空白新项目首次 `bootstrap` 建档）；**正式主线产物（唯一正式主模型 `.3dm`/`.FCStd`/`.blend`、主 `params.json`、主产脚本、正式成品与工程图）对「设计」角色 100% 只读**。
+  - **「执行」角色（单一合流窗口，仅在用户口头下令合流/正式改模时激活）**：**专门负责一切正式主线产物的修改、守门与下游交付**——扫 `_changes/` 做跨单耦合审计 → 按拓扑序逐单改正式主模/主参数/主脚本 → 跑 `freeze_guard.py verify` + 3D Diff / 光顺与 `Isolate` + 45° 近景图 + 独立 `git commit`（归档 `_changes/merged/`）→ 统一刷新总装模型、切片/CAM、工程图/BOM、`PROJECT_RECORD.md` / 实验账本，并在定稿时 `lock` 锁入 `freeze_manifest.json`（详见 [project_record_protocol.md](references/project_record_protocol.md)）。
 - **Exit Gate**：所有白名单修改原子提交完毕，非目标区域 0 意外位移，核心参数边界压测无建模崩溃。
 
 ### Stage 4：全方位检查（几何 / 总装视觉 / 工艺 DFM）
@@ -107,7 +109,7 @@ Task Progress:
 | 用户自然语言表达 | AI 后台自动完成的动作 |
 |---|---|
 | *“我想做个 XXX / 开个新项目…”* | 自动运行 `bootstrap` 建齐项目档案与 `References/`，**先检索现实中是否有该原型并收齐参考资料（无同款则找同类可参考项目），完成项目分析后再给出建模软件 + 制造工艺技术路线建议** |
-| *直接提想法 / 报实测数据（如“磁铁实厚 1.68，中档略松”）* | 自动更新 `params.json` / 实验账本，默认以「设计」角色出对比图或独立小样，拍板后自动写入 `_changes/` |
+| *直接提想法 / 报实测数据（如“磁铁实厚 1.68，中档略松”）* | 保持默认「设计」角色（不碰正式主线）：在 `Temp/` 或独立小样目录试算、出对比图/复测小样，拍板后将实测结论与 `params_delta` 写入 `_changes/*.md` 待合流 |
 | *“正式改模吧 / 合入主线 / 按执行走”* | 切换「执行」角色，扫 `_changes/` 跑耦合审计，逐单改模 + `verify` + 3D Diff + 45° 近景图 + `git commit` + 输出总装检查模型 |
 | *“这几个没问题，锁死 / 定稿”* | 自动执行 `freeze_guard.py lock` 锁入 `freeze_manifest.json` 并更新 `PROJECT_RECORD.md` |
 | *“收工复盘（并同步工作流）”* | 自动把项目结论归档回项目，提炼跨项目规律更新本技能，并在技能仓库自动 `git commit & push` |
