@@ -1,0 +1,123 @@
+---
+name: 3d-workflow
+description: Universal end-to-end physical product development and manufacturing workflow covering ideation, research, manufacturing process selection (desktop 3D printing, industrial 3D printing, CNC machining, sheet metal, 2D laser/CNC flat-cutting via JLCPCB or other platforms), modeling, key-parameter testing, full inspection, pilot production, final release, and per-project decision/freeze records. Use whenever starting, planning, iterating, inspecting, manufacturing, or reviewing any physical hardware/3D product project, or when the user invokes 3D-workflow or end-of-day workflow review.
+---
+
+# 3D-workflow
+
+面向所有实体生产项目的通用研发与制造工作流（不绑定单一产品品类，也不绑定单一加工平台）。
+
+---
+
+## 定位与分层约定
+
+| 层级 | 载体 | 职责 | 谁来维护 |
+|---|---|---|---|
+| **通用工作流层** | `3D-workflow`（本技能） | 适用于所有实体项目的**工作模式、阶段门控与防返工纪律**；绝不写死任何单个项目的具体尺寸、字体或零件参数 | 每日收工复盘时与用户共同打磨 |
+| **单项目记录层** | 各项目仓库内的 `PROJECT_RECORD.md`（复杂项目配套 `params.json` / `calibration_history.json` / `freeze_manifest.json`） | 记录**本项目**哪些已确定、哪些已定稿冻结、哪些待实测、哪些暂存待改 | 随项目推进实时更新 |
+| **品类专项层（自动托管）** | 细分领域专项 Skill（如地图类 `3d-puzzle-map-workflow`） | 存放特定品类的独有工艺细节（如 DEM、阴刻等），避免污染主工作流 | Agent 在收工复盘时自动抽象维护并在汇报中一句带过，用户无需费神调教 |
+
+---
+
+## 六条通用核心原则
+
+1. **工艺先讨论、后建模**：立项时共同评估桌面 3D 打印、工业 3D 打印、CNC、钣金或组合工艺及平台（嘉立创或其他厂家），不默认套死单一工艺。
+2. **单一真源 + 独立项目记录**：具体尺寸、公差、BOM 与定稿状态全部留在项目自身记录与真源文件中，禁止硬编码进代码/图纸，也绝不污染本技能。
+3. **物理与外设前置 + 先图后模**：涉及过盈/强度/倾角或外设五金接口时，先做物理计算与约束校核，先输出 2D 叠图或方案对比图经用户拍板，再动 3D 建模。
+4. **先测关键参数，后打整件/发工厂**：高风险配合与工艺参数先用极简省料小样（或本地桌面 3D 打印 1:1 验证件）锁定，再全量打印或外发工厂下单。
+5. **防退化、防串扰**：已定稿项资产哈希冻结；待实测项严格隔离；出现副作用时做正向参数补偿、禁止开倒车式回退；**默认「设计」并行探索/出图/打小样并落 `_changes/` 待执行清单，单一「执行」窗口统一合流改正式产物**；**对外批处理接单，对内拆单白名单原子施工 + 3D Diff + 45° 局部近景图自检 + 小步 `git commit`**。
+6. **总装视觉 + 实物闭环**：水密 / 0 干涉仅是最低门槛；必须同步输出合并总装检查模型供视口（如 Rhino）全局巡检，再结合真切片 / 工艺 DFM 审查与试制实装完成闭环。
+
+---
+
+## 七阶段门控工作流
+
+```text
+Task Progress:
+- [ ] Stage 0: 立项、目标澄清与制造工艺选型
+- [ ] Stage 1: 资料、数据、外设约束调研与方案确认（先图后模）
+- [ ] Stage 2: 关键参数测试（小样标定 Gate）
+- [ ] Stage 3: 参数化建模与迭代修改
+- [ ] Stage 4: 全方位检查（几何 / 总装视觉 / 工艺 DFM）
+- [ ] Stage 5: 试生产与补丁收敛
+- [ ] Stage 6: 定稿归档与交付
+```
+
+### Stage 0：立项、目标澄清与制造工艺选型
+
+- 明确产品目标、使用场景、成品尺寸范围、外观/质感要求、预算与预计产量。
+- 与用户共同讨论选择主/辅生产工艺与目标平台（参考 [process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md) 选型表），确定自制与外发边界。
+- 初始化本项目记录与常驻守门规则：复制 [PROJECT_RECORD.template.md](resources/PROJECT_RECORD.template.md) 为项目根目录 `PROJECT_RECORD.md`，推荐同步复制 [PROJECT_AGENTS.template.md](resources/PROJECT_AGENTS.template.md) 为项目根目录 `AGENTS.md`（挂载默认「设计」角色与冻结锁常驻约束）；多零件或高频迭代项目按 [resources/](resources/) 下对应的 `.template.json` 初始化 `params.json`、`calibration_history.json` 与 `freeze_manifest.json`（见 [project_record_protocol.md](references/project_record_protocol.md)）。
+- **Exit Gate**：目标范围、选定工艺与平台已写入 `PROJECT_RECORD.md`。
+
+### Stage 1：资料、数据、外设约束调研与方案确认（先图后模）
+
+- 收集权威数据、标准件规格、五金/电子器件图纸及外部安装面约束（如孔距网格、安装板厚、间隙包络），并按**零件角色四分法**明确归类：自制制造件、平面切割件、外购标准件（`buy`，入 BOM 且参与干涉检查）、外部参照环境（`reference`，如桌沿/PCB/安装面，仅视觉展示并用显式间隙校核、不计干涉）。
+- **外购件来料实测（Incoming COTS Measurement）**：关键配合外购件（`buy`，如磁铁、紧固件、轴承、PCB、亚克力/板材）严禁盲信电商或规格书“标称值”，须用卡尺实测真实尺寸包络（薄小件采用**多枚叠测取均值**），在 `params.json` 中同时记录标称值与实测值，盲孔深/沉槽/卡槽一律按**实测值 + 余量**设计。
+- 进行必要的第一性原理校核（重心/防倾覆、受力、散热、线束/FPC 走线通道与防夹线、公差基准面统一、装配可达性）。
+- 输出 2D 布局图、叠图对比方案或关键截面示意图，供用户拍板确认。
+- **Exit Gate**：关键数据来源锁定、外设约束零冲突、方案图经用户确认。
+
+### Stage 2：关键参数测试（小样标定 Gate）
+
+- 动手前先查项目历史账本与已定稿结论，基于最近实测基线设计增量档位；改过盈/压溃结构前先做理论挤压体积等物理预校核。
+- 按实际目标工艺与材料设计极简省料测试件（详见 [process_fdm_desktop.md](references/process_fdm_desktop.md) 或外发首件测试）。
+- 实测结论写回 `PROJECT_RECORD.md` 与实验账本；合格项及时标记冻结。
+- **Exit Gate**：高风险配合与工艺参数经实物确认锁定；待测期间无关改动严禁触碰待测参数。
+
+### Stage 3：参数化建模与迭代修改
+
+- 保留干净分层源头（造型/底胚与工程配合特征分离），避免在旧成品上反复打补丁。
+- **零件角色显式分层**：建模时区分制造件、平面切割件（保持恒定轮廓便于 1:1 展开）、外购件（`buy`）与参照物（`reference`）。
+- **参数边界压测（Limits Gate）**：核心可调参数（壁厚、配合间隙、孔径等）在改动后或发版前测试 min/max 极值组合，提前捕获倒角/薄壁/布尔失效。
+- 当用户一次提出多个修改意见时，遵循**对外批处理、对内原子化**：拆单声明文件/区域白名单 → 逐项局部重算（`--only`）→ 用内置 [freeze_guard.py](scripts/freeze_guard.py) 执行 `verify` 校验冻结锁并跑 3D Diff → 渲染 45° 改前/改后近景对比图自检 → 独立小步 `git commit`。
+- **「设计 / 执行」双角色并行合流**：默认会话为**「设计」角色**（可多开并行：探索、绘图、在隔离目录做测试小样，拍板后生成 `_changes/` 独立待执行清单，不直改正式产物）；单一合流窗口为**「执行」角色**（扫 `_changes/` 做跨单耦合审计 → 按拓扑序逐单原子改正式产物并 `git commit` → 统一跑 1 次总装/切片/出图并刷新 `PROJECT_RECORD.md`）。动写前先跑防撞自检，双开改正式代码必须走 `git worktree`（详见 [project_record_protocol.md](references/project_record_protocol.md)）。
+- **Exit Gate**：所有白名单修改原子提交完毕，非目标区域 0 意外位移，核心参数边界压测无建模崩溃。
+
+### Stage 4：全方位检查（几何 / 总装视觉 / 工艺 DFM）
+
+- **几何、间隙断言与拆装路径底线**：水密、单位正确（mm）、贴合/配合面清晰、无破面重面、无残余幽灵特征（删掉的功能连同负形凹坑/凸台一并清理）。关键配合面标明显式间隙上下限断言；活动件或紧凑装配须沿运动行程与装入/拆出路径（含螺丝刀/手/工具可达性）采样核查干涉；对导出的 STEP / STL / 3MF / DXF 执行**回读复核（Verify Gate）**，确认闭合性、单位与体积/包围盒与设计源一致，防止导出器静默损坏。
+- **总装视觉巡检**：同步输出合并总装检查模型（如完整装配体 STL/STEP）供视口（如 Rhino）全局转看，辅以关键部位截面与 45° 近景特写。
+- **按工艺加载专项检查清单**：
+  - 桌面 3D 打印 → [references/process_fdm_desktop.md](references/process_fdm_desktop.md)
+  - 工厂外发（工业 3D 打印 / CNC / 钣金） → [references/process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md)
+- **Exit Gate**：全部自动化检查与工艺清单 PASS，无阻塞性 DFM 风险。
+
+### Stage 5：试生产与补丁收敛
+
+- 桌面打印：先打最复杂/最紧凑的代表件与接口样件，实装无误再批量打印；局部微偏差优先写独立补丁件，不破坏已归档基线。
+- 工厂外发：优先本地桌面 3D 打印 1:1 装配验证件确认孔位/干涉/手感后再发首件打样；**首件到货先用卡尺复核关键裸件尺寸对照图纸公差带，再做试装配**——明确区分「厂家加工超差（走售后重做，严禁乱改 CAD 迁就偶然错件）」与「设计公差偏置（回写账本与 `params.json` 正向迭代）」。
+- **Exit Gate**：全套实装咬合顺畅、外观与功能达标。
+
+### Stage 6：定稿归档与交付
+
+- 使用 [freeze_guard.py](scripts/freeze_guard.py) `lock` 将全部已验收成品文件（STL / STEP / DXF / 3MF / 工程图）写入 `freeze_manifest.json` 锁定 SHA-256（及二进制 STL 体积/包围盒）。
+- 从单一参数真源 `params.json` 与实测/切片报表统一导出最终工程图、BOM、组装说明及外发加工包，避免文字与模型数字打架；推荐按版本号目录（如 `v001/`）沉淀自包含交付包（含生产文件、BOM、装配/加工说明、校验报表 `report.json` 及可离线巡检的总装模型/页面），确保脱离建模环境也能完整复核与复产。
+- 在 `PROJECT_RECORD.md` 中将项目状态更新为正式定稿并登记交付版本表。
+- **Exit Gate**：生产文件、图纸、BOM 与 `PROJECT_RECORD.md` 数值 100% 一致。
+
+---
+
+## 按需加载路由表
+
+| 需要做什么 | 读取文件 |
+|---|---|
+| 维护项目记录、冻结锁、实验账本、批量拆单与跨会话合流 | [references/project_record_protocol.md](references/project_record_protocol.md) |
+| 使用桌面 FDM 3D 打印（公差、切片、小样、G-code 核验） | [references/process_fdm_desktop.md](references/process_fdm_desktop.md) |
+| 工艺选型或外发加工（工业 3D 打印 / CNC / 钣金） | [references/process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md) |
+| 初始化新项目记录文档 | [resources/PROJECT_RECORD.template.md](resources/PROJECT_RECORD.template.md) |
+| 为新项目挂载项目级常驻守门规则（AGENTS.md） | [resources/PROJECT_AGENTS.template.md](resources/PROJECT_AGENTS.template.md) |
+| 初始化参数真源、实验账本与固化清单 JSON | [resources/params.template.json](resources/params.template.json) / [resources/calibration_history.template.json](resources/calibration_history.template.json) / [resources/freeze_manifest.template.json](resources/freeze_manifest.template.json) |
+| 执行资产 SHA-256 锁定与零字节防篡改校验 | [scripts/freeze_guard.py](scripts/freeze_guard.py) |
+| 并行「设计」会话生成待执行清单 | [resources/CHANGE_REQUEST.template.md](resources/CHANGE_REQUEST.template.md) |
+
+---
+
+## 每日收工复盘与 Skill 自进化协议
+
+用户收工触发（如“收工复盘并优化工作流”）时按四步执行：
+
+1. **汇总当日进展**：结合对话上下文、仓库改动与 `PROJECT_RECORD.md`，梳理当天完成的里程碑、已冻结项、待实测项与遗留风险。
+2. **项目信息落回项目**：具体参数、实测结论、明日待办只写进对应项目的 `PROJECT_RECORD.md` / 账本，不写进本技能。
+3. **精炼进化通用 Skill**：仅将**可跨项目复用**的工作模式洞察合并/压缩进 `3D-workflow`（无新洞察则只总结进展、不硬改）；若某细分品类产生专属工艺规律，由 Agent 自动同步至对应品类专项 Skill 并在汇报中一句带过。
+4. **交付清晰 Diff 摘要**：明确列出改动的文件、条文变化以及对应的当日事件，便于用户次日快速验收拍板。若本技能目录已关联 Git 远端仓库，经用户确认后同步 commit & push，便于跨设备与其他项目拉取最新工作流。

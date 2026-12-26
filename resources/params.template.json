@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "project": "<project-name>",
+  "version": "v0.1.0",
+  "units": "mm",
+  "manufacturing": {
+    "primary_process": "desktop_fdm",
+    "secondary_process": "none",
+    "platform_or_machine": "Bambu Lab P1S / 0.4mm nozzle"
+  },
+  "dimensions": {
+    "overall_length_mm": 100.0,
+    "overall_width_mm": 80.0,
+    "wall_thickness_mm": 2.4
+  },
+  "tolerances": {
+    "press_fit_clearance_mm": 0.08,
+    "snug_fit_clearance_mm": 0.15,
+    "sliding_fit_clearance_mm": 0.25
+  },
+  "bom_buy": [
+    {
+      "part_name": "Example neodymium magnet 6x2mm",
+      "role": "buy",
+      "nominal_mm": {
+        "diameter": 6.0,
+        "thickness": 2.0
+      },
+      "measured_mm": {
+        "diameter": null,
+        "thickness": null
+      },
+      "measurement_method": "digital caliper (stack 10 pcs and average thickness)",
+      "qty": 1
+    }
+  ],
+  "reference_envelopes": [
+    {
+      "name": "Example mounting grid",
+      "role": "reference",
+      "spec_mm": {
+        "hole_pitch": 40.0,
+        "keepout_margin": 5.0
+      }
+    }
+  ]
+}

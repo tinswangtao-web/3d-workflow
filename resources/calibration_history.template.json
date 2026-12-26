@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "project": "<project-name>",
+  "updated_at": "YYYY-MM-DD",
+  "frozen_parameters": {
+    "example_fit_feature": {
+      "source_entry": "v0.1_YYYY-MM-DD_example_fit",
+      "reason": "实物试装确认手感合格",
+      "snapshot": {
+        "hole_d_mm": 3.4,
+        "pin_d_mm": 3.1
+      }
+    }
+  },
+  "entries": [
+    {
+      "id": "v0.1_YYYY-MM-DD_example_fit",
+      "date": "YYYY-MM-DD",
+      "version": "v0.1",
+      "feature": "example_fit_feature",
+      "process_or_hardware": "Bambu Lab P1S / 0.4mm nozzle",
+      "material": "PLA Basic",
+      "slicer_or_process_params": {
+        "layer_height": 0.2,
+        "wall_loops": 3,
+        "wall_sequence": "outer_wall/inner_wall",
+        "elefant_foot_compensation": 0.1,
+        "seam_slope_type": "contour",
+        "orientation": "vertical",
+        "surface_finish": "as_printed"
+      },
+      "geometry_params": {
+        "hole_d_mm": 3.4,
+        "pin_d_mm": 3.1
+      },
+      "verdict": "CONFIRMED_OK",
+      "frozen": true,
+      "root_cause": "",
+      "notes": "示例记录，新项目请替换为实际测试条目"
+    }
+  ]
+}
