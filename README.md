@@ -39,8 +39,9 @@
 | GIS 地形 / 数据驱动分块 / 算法阵列 | **Python 代码几何管线**（`manifold3d` + `shapely` + `trimesh`） | `params.json` + `--only` 白名单局部重算 |
 | 人物生物雕塑 / 有机肌理摆件 | **Blender `bpy` / 数字雕刻**（可与 Rhino/CAD 混合作分件配合） | 纯净雕塑层 + 独立工程配合层 |
 | 空间推敲 / 家具木作 / 平面套料开料 | **SketchUp + AutoCAD（DWG/DXF）** | 体块草图 + 1:1 展开刀路 |
+| 隐式曲面 / 晶格 / 有机多孔结构 | **隐式场建模（SDF）**（如 `text-to-cad` `implicits` / nTop） | 连续数学场 + 水密网格导出 |
 
-> **按需可选的自动化 Text-to-CAD 加速器**：≤12 件的滑块交互式桌面 3DP 原型可按需选用 [Open Maker](https://github.com/afterlight-engineering/open-maker)（AGPL-3.0）；规则机械单件、标准运动副装配或需导出 `URDF` 仿真的项目可按需选用 [Multi-Agent-CAD / MAC](https://github.com/Pan-Chera/Multi-Agent-CAD)（MIT）。两者均不绑定主工作流，输出仍须回到本流程完成实测、小样标定、DFM 与冻结门控。
+> **按需可选的自动化 Text-to-CAD 与中立下游工具**：≤12 件的滑块交互式桌面 3DP 原型可按需选用 [Open Maker](https://github.com/afterlight-engineering/open-maker)（AGPL-3.0）；规则机械单件、标准运动副装配或需导出 `URDF` 仿真的项目可按需选用 [Multi-Agent-CAD / MAC](https://github.com/Pan-Chera/Multi-Agent-CAD)（MIT）；规则 B-Rep / SDF 隐式造型及**任意软件导出的中立 `STEP` / `DXF` 下游自动化 DFM、CalculiX 线性静力学 FEA 与 PDF 工程图**可按需选用 [text-to-cad](https://github.com/earthtojake/text-to-cad)（MIT）。三者均不绑定主工作流，输出仍须回到本流程完成实测、小样标定、DFM 与冻结门控。
 
 ---
 
