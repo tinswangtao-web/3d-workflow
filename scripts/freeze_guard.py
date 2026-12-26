@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Zero-dependency SHA-256 asset freeze guard for physical hardware projects.
+"""Zero-dependency SHA-256 asset freeze guard and bootstrapper for physical hardware projects.
 
 Subcommands:
-  init    Create a new freeze_manifest.json if it does not exist.
-  lock    Record SHA-256, size (and binary STL volume/bbox) for target assets.
-  unlock  Remove assets from locked_assets and append an audit entry to unlock_log.
-  verify  Verify zero-byte change for every locked asset (optional --check-git).
-  status  Show locked asset summary and pending _changes/ markdown requests.
+  bootstrap Auto-scaffold PROJECT_RECORD.md, AGENTS.md, JSON templates, and _changes/.
+  init      Create a new freeze_manifest.json if it does not exist.
+  lock      Record SHA-256, size (and binary STL volume/bbox) for target assets.
+  unlock    Remove assets from locked_assets and append an audit entry to unlock_log.
+  verify    Verify zero-byte change for every locked asset (optional --check-git).
+  status    Show locked asset summary and pending _changes/ markdown requests.
 """
 
 from __future__ import annotations
@@ -194,6 +195,82 @@ def list_pending_changes(root: Path) -> list[str]:
     return pending
 
 
+def cmd_bootstrap(args: argparse.Namespace) -> int:
+    resources_dir = Path(__file__).resolve().parent.parent / "resources"
+    if not resources_dir.is_dir():
+        print(f"[ERROR] Resources directory not found: {resources_dir}", file=sys.stderr)
+        return 2
+
+    root = resolve_root(args)
+    root.mkdir(parents=True, exist_ok=True)
+    project_name = args.project or root.name
+    today = utc_today()
+
+    mappings: list[tuple[str, str]] = [
+        ("PROJECT_RECORD.template.md", "PROJECT_RECORD.md"),
+        ("PROJECT_AGENTS.template.md", "AGENTS.md"),
+    ]
+    if not args.lite:
+        mappings.extend(
+            [
+                ("params.template.json", "params.json"),
+                ("calibration_history.template.json", "calibration_history.json"),
+                ("freeze_manifest.template.json", "freeze_manifest.json"),
+            ]
+        )
+
+    for src_name, dst_name in mappings:
+        src_path = resources_dir / src_name
+        dst_path = root / dst_name
+        if not src_path.is_file():
+            print(f"[ERROR] Template missing: {src_path}", file=sys.stderr)
+            return 2
+        if dst_path.exists() and not args.force:
+            print(f"[SKIP] {dst_name} already exists")
+            continue
+        text = src_path.read_text(encoding="utf-8")
+        text = (
+            text.replace("<项目名称>", project_name)
+            .replace("<project-name>", project_name)
+            .replace("YYYY-MM-DD", today)
+        )
+        dst_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = dst_path.with_suffix(dst_path.suffix + ".tmp")
+        with tmp_path.open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, dst_path)
+        print(f"[CREATED] {dst_name}")
+
+    if not args.lite:
+        changes_dir = root / "_changes"
+        if changes_dir.is_dir():
+            print("[SKIP] _changes/ already exists")
+        else:
+            changes_dir.mkdir(parents=True, exist_ok=True)
+            print("[CREATED] _changes/")
+
+    if args.init_git and not (root / ".git").exists():
+        try:
+            res = subprocess.run(
+                ["git", "-C", str(root), "init", "-b", "main"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if res.returncode == 0:
+                print("[CREATED] .git/ (branch: main)")
+            else:
+                msg = (res.stderr or res.stdout).strip()
+                print(f"[WARN] git init failed: {msg}", file=sys.stderr)
+        except OSError as exc:
+            print(f"[WARN] git not available: {exc}", file=sys.stderr)
+
+    print(f"[PASS] Bootstrap complete for '{project_name}' at {root}")
+    return 0
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     manifest_path = Path(args.manifest).resolve()
     if manifest_path.exists():
@@ -364,6 +441,29 @@ def build_parser() -> argparse.ArgumentParser:
         description="Zero-dependency SHA-256 asset freeze guard for 3D-workflow projects.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p_boot = sub.add_parser(
+        "bootstrap",
+        help="Auto-scaffold PROJECT_RECORD.md, AGENTS.md, JSON sources, and _changes/.",
+    )
+    p_boot.add_argument("--root", default=None, help="Target project root (defaults to cwd).")
+    p_boot.add_argument("--project", default=None, help="Project name (defaults to folder name).")
+    p_boot.add_argument(
+        "--lite",
+        action="store_true",
+        help="Only create PROJECT_RECORD.md and AGENTS.md for tiny one-off parts.",
+    )
+    p_boot.add_argument(
+        "--init-git",
+        action="store_true",
+        help="Initialize a git repository on branch main if .git does not exist.",
+    )
+    p_boot.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing scaffold files.",
+    )
+    p_boot.set_defaults(func=cmd_bootstrap)
 
     p_init = sub.add_parser("init", help="Initialize a new freeze_manifest.json.")
     p_init.add_argument("--manifest", default="freeze_manifest.json")

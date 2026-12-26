@@ -1,8 +1,30 @@
 # 3D-workflow
 
-> Universal gate-driven physical product & 3D manufacturing Agent Skill workflow (Desktop FDM, Industrial 3DP, CNC, Sheet Metal, 2D Laser/CNC Flat-Cutting).
+> Voice-first, gate-driven physical product & 3D manufacturing Agent Skill workflow (Desktop FDM, Industrial 3DP, CNC, Sheet Metal, 2D Laser/CNC Flat-Cutting).
 
-面向所有实体研发与制造项目的通用 **Agent Skill** 工作流（不绑定单一产品品类，也不绑定单一加工平台）。既适合个人桌面 3D 打印项目，也覆盖嘉立创及其他云制造平台的工业 3D 打印、CNC 机加工、钣金与非金属板材平面切割。
+面向所有实体研发与制造项目的通用 **Agent Skill** 工作流（不绑定单一产品品类，也不绑定单一加工平台）。
+
+**设计哲学：你只管动嘴，AI 全自动干活。** 你只需用自然语言聊想法、看图拍板、报卡尺与试打手感；建档、初始化 `AGENTS.md` 与 JSON 真源、锁 SHA-256、跑校验、写待执行清单与 Git 同步，全部由具备文件与命令能力的 AI Agent 自动完成，全程零手敲命令。
+
+---
+
+## 换新电脑或新 AI 工具？复制这一句话发给 AI
+
+```text
+请帮我把 https://github.com/tinswangtao-web/3d-workflow 安装到本机的全局 Agent Skills 目录（~/.agents/skills/3d-workflow，若已存在则 git pull 更新），并在全局常驻规则里挂上：以后凡涉及 3D 打印、CNC、钣金、平面切割或实体结构件项目，动手前先读取 3d-workflow 的 SKILL.md 并由你自动完成项目开局建档与维护。
+```
+
+---
+
+## 日常使用：5 句大白话走完全流程
+
+| 你对 AI 说什么 | AI 在后台自动替你完成什么 |
+|---|---|
+| *“我想做个 XXX，帮我开个新项目”* | 自动执行 `bootstrap` 建齐 `PROJECT_RECORD.md`、`AGENTS.md`、三大 JSON 与 `_changes/`，把你的目标写进去并给出工艺选型建议（桌面 FDM / 工业 3DP / CNC / 钣金 / 平面切割） |
+| *直接聊方案或报实测（如“磁铁实厚 1.68，中档有点松”）* | 自动更新 `params.json` 和实验账本，默认以「设计」角色出对比图或独立小样，拍板后自动落盘到 `_changes/` 待执行清单 |
+| *“正式改模吧 / 按执行角色合入主线”* | 切换「执行」角色，扫 `_changes/` 做耦合审计，按白名单逐单改模 → `verify` 校验零误改 → 3D Diff + 45° 局部近景对比图 → 小步 `git commit` → 输出合并总装检查模型 |
+| *“这几个没问题，锁死 / 定稿”* | 自动调用 `freeze_guard.py lock` 把成品文件的 SHA-256（及 STL 体积/包围盒）锁入 `freeze_manifest.json`，并同步更新 `PROJECT_RECORD.md` |
+| *“收工复盘，顺便同步工作流”* | 把当日结论归档回当前项目，只提炼可跨项目复用的规律进化本仓库，并自动提交推送到 GitHub |
 
 ---
 
@@ -20,12 +42,12 @@
 ## 三层解耦架构与七阶段门控流程
 
 - **通用工作流层**（本仓库 `3d-workflow`）：跨项目复用的阶段门控、角色隔离、守门检查与工艺 DFM 清单，绝不混入单个项目的具体尺寸。
-- **单项目记录层**（各项目根目录）：`PROJECT_RECORD.md` + `AGENTS.md` + `params.json` + `calibration_history.json` + `freeze_manifest.json` + `_changes/`。
+- **单项目记录层**（由 AI 在各项目根目录自动维护）：`PROJECT_RECORD.md` + `AGENTS.md` + `params.json` + `calibration_history.json` + `freeze_manifest.json` + `_changes/`。
 - **品类专项层**（按需扩展）：存放特定品类的独有工艺细节（如地图、外壳、机械传动专项 Skill）。
 
 ```mermaid
 flowchart LR
-    S0["Stage 0: 立项与工艺选型"] --> S1["Stage 1: 调研、来料实测与先图后模"]
+    S0["Stage 0: AI 自动开局与工艺选型"] --> S1["Stage 1: 调研、来料实测与先图后模"]
     S1 --> S2["Stage 2: 关键参数小样标定"]
     S2 --> S3["Stage 3: 参数化建模与原子迭代"]
     S3 --> S4["Stage 4: 几何、总装视觉与工艺 DFM"]
@@ -39,7 +61,7 @@ flowchart LR
 
 | 路径 | 用途 |
 |---|---|
-| [SKILL.md](SKILL.md) | 技能主入口（六大核心原则、七阶段门控、收工自进化协议） |
+| [SKILL.md](SKILL.md) | 技能主入口（交互铁律、六大核心原则、七阶段门控、自然语言路由、收工自进化协议） |
 | [references/project_record_protocol.md](references/project_record_protocol.md) | 项目记录、冻结锁、实验账本、批量拆单与多会话合流协议 |
 | [references/process_fdm_desktop.md](references/process_fdm_desktop.md) | 桌面 FDM 工艺、起始公差表、朝向/切片即公差与真切片 G-code 核验 |
 | [references/process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md) | 工艺选型表与外发 DFM（工业 3D 打印 / CNC / 钣金 / 平面切割板材 / FAI 验收） |
@@ -49,85 +71,35 @@ flowchart LR
 | [resources/params.template.json](resources/params.template.json) | 单一参数与 BOM 真源模板（含 `nominal_mm` / `measured_mm`） |
 | [resources/calibration_history.template.json](resources/calibration_history.template.json) | 持久化实验账本模板（兼容桌面切片与外发工艺参数） |
 | [resources/freeze_manifest.template.json](resources/freeze_manifest.template.json) | 资产级 SHA-256 固化锁清单模板 |
-| [scripts/freeze_guard.py](scripts/freeze_guard.py) | 零依赖 Python 资产冻结守门 CLI（支持二进制 STL 体积/包围盒采集） |
+| [scripts/freeze_guard.py](scripts/freeze_guard.py) | 零依赖 Python 自动开局与资产冻结守门 CLI（支持二进制 STL 体积/包围盒采集） |
 
 ---
 
-## 跨项目安装与复用指南
+<details>
+<summary><b>附录：AI Agent 自动调用的底层脚本参考（人类无需手动执行）</b></summary>
 
-### 方式 A：全局安装（推荐，本机所有项目共享）
-
-支持 Claude Code、Cursor、Codex、Antigravity 等 Agent 工具：
-
-```bash
-npx skills add tinswangtao-web/3d-workflow -g
-```
-
-或直接克隆到全局技能目录：
+`scripts/freeze_guard.py` 仅依赖 Python 标准库，由 AI Agent 在后台自动调用：
 
 ```bash
-git clone https://github.com/tinswangtao-web/3d-workflow.git ~/.agents/skills/3d-workflow
-```
+# 新项目一键无感开局（自动替换项目名与当天日期，已存在文件默认跳过）
+python <skill_dir>/scripts/freeze_guard.py bootstrap --root <project_dir> --project "<name>" [--lite] [--init-git]
 
-### 方式 B：单项目内嵌（团队共享 / 版本锁定）
-
-```bash
-git submodule add https://github.com/tinswangtao-web/3d-workflow.git .agents/skills/3d-workflow
-```
-
-### 新实体项目 1 分钟开局初始化
-
-在新项目根目录复制以下模板并按项目填写：
-
-```bash
-cp <skill_dir>/resources/PROJECT_RECORD.template.md PROJECT_RECORD.md
-cp <skill_dir>/resources/PROJECT_AGENTS.template.md AGENTS.md
-# 多零件或高频迭代项目按需初始化 JSON 真源与冻结锁：
-cp <skill_dir>/resources/params.template.json params.json
-cp <skill_dir>/resources/calibration_history.template.json calibration_history.json
-cp <skill_dir>/resources/freeze_manifest.template.json freeze_manifest.json
-```
-
----
-
-## 冻结守门脚本 `scripts/freeze_guard.py`
-
-纯 Python 标准库实现（无第三方依赖），支持跨平台校验任意成品文件（STL / STEP / DXF / 3MF / Gerber / 图纸等）并在二进制 STL 上自动记录三角面数、体积与包围盒：
-
-```bash
-# 初始化清单
-python <skill_dir>/scripts/freeze_guard.py init --manifest freeze_manifest.json --project my-part
-
-# 验收通过后锁定成品资产（支持通配符）
+# 锁定已验收成品资产（自动采集二进制 STL 三角面数、体积与包围盒）
 python <skill_dir>/scripts/freeze_guard.py lock --manifest freeze_manifest.json --reason "实物试装通过" dist/*.stl
 
-# 每次改模后校验锁定资产零字节变动，并附带 git status 与 _changes/ 检查
+# 校验锁定资产零字节变动（可选联查 git status 与未合流 _changes/）
 python <skill_dir>/scripts/freeze_guard.py verify --manifest freeze_manifest.json --check-git
 
-# 授权修改时显式解锁并自动记入 unlock_log 审计日志
+# 授权修改时显式解锁并写入 unlock_log 审计日志
 python <skill_dir>/scripts/freeze_guard.py unlock --manifest freeze_manifest.json --reason "V2 改模" dist/case.stl
 
 # 查看当前锁定状态与待合流清单
 python <skill_dir>/scripts/freeze_guard.py status --manifest freeze_manifest.json
 ```
 
----
+团队需要把工作流随项目仓库版本锁定时，也可直接让 AI 通过 `git submodule add https://github.com/tinswangtao-web/3d-workflow.git .agents/skills/3d-workflow` 内嵌到项目中。
 
-## 每日收工复盘与跨设备同步
-
-在任意实体项目中完成阶段迭代后，可触发收工复盘：
-
-1. 将当日具体尺寸、实测结果与明日待办沉淀回该项目的 `PROJECT_RECORD.md` 与 `calibration_history.json`。
-2. 仅把**可跨项目复用**的工作模式改进合入本仓库（不写死单项目参数）。
-3. 在本仓库提交并推送更新：
-
-```bash
-git -C ~/.agents/skills/3d-workflow add -A
-git -C ~/.agents/skills/3d-workflow commit -m "chore: refine workflow checklist"
-git -C ~/.agents/skills/3d-workflow push
-```
-
-其他设备或团队成员执行 `git pull` 即可同步最新工作流。
+</details>
 
 ---
 

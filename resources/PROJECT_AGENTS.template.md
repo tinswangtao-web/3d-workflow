@@ -4,6 +4,8 @@
 
 在本仓库内执行的任何任务（无论新开会话还是简短局部指令），只要涉及模型几何、公差、BOM、切片、工程图或外发加工包，**必须**遵守以下规则：
 
+> **零命令行交互**：用户全程只通过自然语言对话推进项目。凡模板初始化、`PROJECT_RECORD.md` / `params.json` / `calibration_history.json` 更新、`freeze_guard.py` 锁定与校验、`_changes/` 维护及 Git 提交，**一律由 Agent 自动执行落盘**，严禁把终端命令抛给用户手工运行。
+
 ## 1. 必读技能与项目真源（动手前执行）
 
 - 先读取 `3d-workflow` 主技能：优先读取项目内 `.agents/skills/3d-workflow/SKILL.md`；若不存在则读取全局 `~/.agents/skills/3d-workflow/SKILL.md`。若项目属细分品类，同步加载对应专项技能。

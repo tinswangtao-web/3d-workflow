@@ -7,6 +7,8 @@ description: Universal end-to-end physical product development and manufacturing
 
 面向所有实体生产项目的通用研发与制造工作流（不绑定单一产品品类，也不绑定单一加工平台）。
 
+> **交互铁律：用户只动嘴，AI 全自动落盘。** 用户只需用自然语言聊想法、拍板方案、报卡尺/试打手感、下令合流或喊收工；凡新项目开局建档、回写 `params.json` 与账本、调 `freeze_guard.py` 锁哈希与验零变动、写 `_changes/` 清单、Git 提交与远端同步，**100% 由 Agent 自动调用文件与终端工具完成**——严禁甩出 `cp` / `python` / `git` 命令让用户手工敲，也无需为常规建档琐事反复打断追问。
+
 ---
 
 ## 定位与分层约定
@@ -47,7 +49,7 @@ Task Progress:
 
 - 明确产品目标、使用场景、成品尺寸范围、外观/质感要求、预算与预计产量。
 - 与用户共同讨论选择主/辅生产工艺与目标平台（参考 [process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md) 选型表），确定自制与外发边界。
-- 初始化本项目记录与常驻守门规则：复制 [PROJECT_RECORD.template.md](resources/PROJECT_RECORD.template.md) 为项目根目录 `PROJECT_RECORD.md`，推荐同步复制 [PROJECT_AGENTS.template.md](resources/PROJECT_AGENTS.template.md) 为项目根目录 `AGENTS.md`（挂载默认「设计」角色与冻结锁常驻约束）；多零件或高频迭代项目按 [resources/](resources/) 下对应的 `.template.json` 初始化 `params.json`、`calibration_history.json` 与 `freeze_manifest.json`（见 [project_record_protocol.md](references/project_record_protocol.md)）。
+- **AI 自动无感开局**：检测到项目根目录尚无 `PROJECT_RECORD.md` / `AGENTS.md` 时，Agent **立即自动运行** [freeze_guard.py](scripts/freeze_guard.py) 的 `bootstrap`（或直接按 [resources/](resources/) 模板落盘；极简小单件加 `--lite`），自动生成填好项目名与当天日期的 `PROJECT_RECORD.md`、`AGENTS.md`、`params.json`、`calibration_history.json`、`freeze_manifest.json` 与 `_changes/` 目录，并将用户已口述的目标直接写入 `PROJECT_RECORD.md`，全程零人工配置。
 - **Exit Gate**：目标范围、选定工艺与平台已写入 `PROJECT_RECORD.md`。
 
 ### Stage 1：资料、数据、外设约束调研与方案确认（先图后模）
@@ -98,6 +100,18 @@ Task Progress:
 
 ---
 
+## 自然语言意图路由（用户动嘴 → AI 自动做什么）
+
+| 用户自然语言表达 | AI 后台自动完成的动作 |
+|---|---|
+| *“我想做个 XXX / 开个新项目…”* | 自动运行 `bootstrap` 建齐项目档案与 `AGENTS.md`，写入已知目标，拉出工艺选型建议与待确认问题（Stage 0/1） |
+| *直接提想法 / 报实测数据（如“磁铁实厚 1.68，中档略松”）* | 自动更新 `params.json` / 实验账本，默认以「设计」角色出对比图或独立小样，拍板后自动写入 `_changes/` |
+| *“正式改模吧 / 合入主线 / 按执行走”* | 切换「执行」角色，扫 `_changes/` 跑耦合审计，逐单改模 + `verify` + 3D Diff + 45° 近景图 + `git commit` + 输出总装检查模型 |
+| *“这几个没问题，锁死 / 定稿”* | 自动执行 `freeze_guard.py lock` 锁入 `freeze_manifest.json` 并更新 `PROJECT_RECORD.md` |
+| *“收工复盘（并同步工作流）”* | 自动把项目结论归档回项目，提炼跨项目规律更新本技能，并在技能仓库自动 `git commit & push` |
+
+---
+
 ## 按需加载路由表
 
 | 需要做什么 | 读取文件 |
@@ -108,7 +122,7 @@ Task Progress:
 | 初始化新项目记录文档 | [resources/PROJECT_RECORD.template.md](resources/PROJECT_RECORD.template.md) |
 | 为新项目挂载项目级常驻守门规则（AGENTS.md） | [resources/PROJECT_AGENTS.template.md](resources/PROJECT_AGENTS.template.md) |
 | 初始化参数真源、实验账本与固化清单 JSON | [resources/params.template.json](resources/params.template.json) / [resources/calibration_history.template.json](resources/calibration_history.template.json) / [resources/freeze_manifest.template.json](resources/freeze_manifest.template.json) |
-| 执行资产 SHA-256 锁定与零字节防篡改校验 | [scripts/freeze_guard.py](scripts/freeze_guard.py) |
+| AI 自动执行新项目一键开局（bootstrap）、SHA-256 锁定（lock）与防篡改校验（verify） | [scripts/freeze_guard.py](scripts/freeze_guard.py) |
 | 并行「设计」会话生成待执行清单 | [resources/CHANGE_REQUEST.template.md](resources/CHANGE_REQUEST.template.md) |
 
 ---
