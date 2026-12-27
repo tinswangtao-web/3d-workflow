@@ -83,7 +83,7 @@ Agent 须根据所选建模路线自动切换工作方式，禁止拿代码全�
 
 ---
 
-## 4. 大型原生 CAD 项目的 Git 与目录卫生
+## 4. Git 大文件分层与目录卫生
 
-- **Git 只管文本真源**：Git 仅管理脚本（`Source/`）、参数、`PROJECT_RECORD.md`、`AGENTS.md` 与忽略规则；大型二进制模型（`.3dm` / `.blend`）、高清考证图集与渲染图不塞入 Git，主模使用稳定回退副本和写回前哈希复查。`freeze_manifest.json` 保护已验收的交付文件。
+- **按体积与可重建性分层入库**：Git 管理文本真源（脚本、参数、校验 JSON、`data_manifest.json`、`PROJECT_RECORD.md`、`AGENTS.md`）及**轻量审计预览 PNG / 小型验证件**（便于跨会话与跨 AI 交叉审查）；大型原生主模（`.3dm` / `.blend`）、原始高清考证图集及**可由脚本一键重建的超大冗余拼接总装网格**一律写入 `.gitignore`（防单文件超平台阈值）；主模靠稳定回退副本与写回前哈希复查，`freeze_manifest.json` 保护已验收交付件。
 - **严禁跟随联接删除**：统计或清理临时缓存时**严禁跟随目录联接（Windows Junction / Symlink）递归删除**，防止误删共享资料库或外部组件库。

@@ -34,6 +34,7 @@ python <skill_dir>/scripts/freeze_guard.py bootstrap --root <project_dir> --proj
 ### 实验账本 `verdict` 状态枚举
 
 - `CONFIRMED_OK`：实测合格（用户确认后将 `frozen` 置为 `true` 并写入快照）
+- `PLACEHOLDER_UNVERIFIED`：原型推进期可调占位（允许继续建模与跨 AI 评审，**严禁 `freeze_guard.py lock` 或放行投产**，实测回填后转 `CONFIRMED_OK`）
 - `PENDING_PHYSICAL_TEST`：正在打样/待实物验证（**隔离保护：无关改动严禁触碰**）
 - `APPROVED_PENDING_BATCH_APPLY`：用户已拍板方案，暂缓改模、等待合并执行
 - `TOO_LOOSE` / `TOO_TIGHT` / `DEFECT`：实测不合格或存在明确缺陷，必须记录 `root_cause`
@@ -44,9 +45,9 @@ python <skill_dir>/scripts/freeze_guard.py bootstrap --root <project_dir> --proj
 ## 2. 五条防失忆铁律
 
 1. **冻结保护（Frozen Lock）**：`frozen == true` 的参数及 `freeze_manifest.json` 中的锁定资产，未经用户明确点名修改，保持 **0 字节变动**。用户已手工指定并锁定的参数覆盖值（`pinned` / `frozen`）优先级一律高于代码默认值，严禁在重构脚本或批量更新时静默还原为代码默认参数。
-2. **增量延续（Delta-Only Evolution）**：优化任何配合或参数前，先读取最近一次实测基线，显式列出 `基线 → 新值` diff 与预期物理影响；禁止跳过小样标定直接整族替换已定档结构。
+2. **增量延续（Delta-Only Evolution）**：优化任何配合或参数前，先读取最近一次实测基线，显式列出 `基线 → 新值` diff 与预期物理影响；独立目录小样脚本**必须直接读取或自动输出与主线 `params.json` 的参数 diff**，杜绝口径漂移；禁止跳过小样标定直接整族替换已定档结构。
 3. **禁止开倒车式回退（No Regressive Revert）**：新优化出现副作用时，保留优化意图并在当前方向做正向参数补偿或定向标定；严禁为了掩盖副作用一刀切退回已有已知缺陷的旧方案。
-4. **工艺参数即公差（Process Settings Are Tolerances）**：耗材牌号、层高、墙圈、墙序、象脚补偿、接缝模式，以及外发加工的表面处理（阳极氧化/喷砂/电镀/染色）、公差等级与后处理变化，一律视同 CAD 公差变更，写入账本并经确认/标定。
+4. **工艺参数即公差（Process Settings Are Tolerances）**：耗材牌号、层高、墙圈、墙序、象脚补偿、接缝模式，以及外发加工的表面处理（阳极氧化/喷砂/电镀/染色）、公差等级与后处理变化，一律视同 CAD 公差变更，写入账本并经确认/标定；**用户明确的长期工艺偏好（如全局禁裙边改喷胶）须持久化写入配置并在下游校验中断言**，严禁新会话静默回滚。
 5. **清理不删账本（Preserve Ledger on Cleanup）**：整理或删除历史大文件目录前，先把定档结论与教训沉淀进 `PROJECT_RECORD.md` 与 `calibration_history.json`，再清理二进制文件。
 
 ---
@@ -65,8 +66,8 @@ python <skill_dir>/scripts/freeze_guard.py bootstrap --root <project_dir> --proj
 ### 3.1 双轨 QA 仲裁、四层失败归因与熔断机制
 
 1. **双轨报告与三态结论分离**：
-   - **硬几何轨**：水密/开放边、单位、关键特征尺寸（含布尔前中间测量）、间隙上下限、动态行程干涉、导出回读一致性；结论严格区分 **`PASS` / `FAILED` / `NOT CHECKED`**——工具崩溃、缺依赖、未采样或无法判定一律标 **`NOT CHECKED`**，永不当作通过；
-   - **视觉语义轨**：仅在实际查看过渲染图或 CAD 视口时填写 `VERIFIED` 或 `FAILED`（附具体视角索引或截图引用）；未看图或无视觉能力时一律标为 `UNVERIFIED`，不得凭文本/代码推测外观合格；
+   - **硬几何轨**：单位、严格 **2-流形检查**（STL 须统计 `edge_use != 2` 的开放边与非流形共享边数量，不只看闭合）、关键特征尺寸（含布尔前中间测量）、间隙上下限、动态行程干涉、导出回读一致性（若外发 STEP 仅经同内核自读，须在盲区栏明示“待目标平台上传解析确认”）；结论严格区分 **`PASS` / `FAILED` / `NOT CHECKED`**——工具崩溃、缺依赖、未采样或无法判定一律标 **`NOT CHECKED`**，永不当作通过；
+   - **视觉语义轨**：在**可见 CAD 视口（如 Rhino）或已打开的渲染 PNG 预览图**中实际目检后，才可填写 `VERIFIED` 或 `FAILED`（附具体视角索引或截图引用）；两者均未查看或无视觉能力时一律标为 `UNVERIFIED`，不得凭文本/代码推测外观合格；
    - **自写校验脚本须经种错验证（Planted-Fault Check）**：信任自定义几何/干涉检查脚本的 `PASS` 前，必须先故意植入同类故障确认其能真实报错拦截，防止“永远放行的假校验”；
    - **检查盲区并列汇报（Blind Spots）**：每次报告“通过了什么”，必须并列写明“未覆盖什么”（如未采样中间姿态、未测配对、静态载荷边界、未含剖面等）。
 2. **仲裁与反幻觉铁律**：
@@ -119,3 +120,8 @@ python <skill_dir>/scripts/freeze_guard.py bootstrap --root <project_dir> --proj
 3. **按拓扑依赖排序**：`总体尺寸/外框 → 通用配合与五金参数 → 局部几何修整 → 工艺/切片配置`。
 4. **逐单验证**：执行第 3 节核查，写回前再次检查原件与已验候选的哈希和文件锁。按约定提交，已完成的清单标记 `MERGED` 并移入 `_changes/merged/`。
 5. **按阶段收敛**：造型阶段更新项目记录，将相关旧网格、窗表、支撑、切片、CAM、图纸及 BOM 标为 `STALE`。试制按需派生。正式交付统一刷新受影响的下游，回读导出文件，核对工艺及验收状态。
+
+### 5.4 跨 AI 接力与独立审计交接协议
+
+- **派工侧（Work Package）**：写清目标范围、只读红线（禁止触碰的其他项目/冻结文件/生产参数）、可调占位边界（`PLACEHOLDER_UNVERIFIED` 不阻断推进）及验收口径。
+- **交付审计侧（轻量四件套）**：推 Git 供其他 AI 交叉审查时，随源码一并沉淀 **① 参数真源 JSON、② 结构化校验结果 JSON、③ 关键多视角/剖面预览 PNG、④ 含盲区声明的自检报告**（含外源数据时附 `data_manifest.json` SHA-256）；超大可重建拼接总装网格写入 `.gitignore`，避免仓库膨胀。
