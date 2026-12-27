@@ -1,6 +1,6 @@
 ---
 name: 3d-workflow
-description: Universal end-to-end physical product development and manufacturing workflow covering ideation, real-world subject & benchmark reference research, geometry-based 3D modeling tool routing (Rhino/.3dm NURBS, parametric B-Rep CAD, Blender mesh/sculpt, SketchUp/AutoCAD, or Python geometry pipelines), manufacturing process selection (desktop 3D printing, industrial 3D printing, CNC machining, sheet metal, 2D laser/CNC flat-cutting), modeling, key-parameter testing, full inspection, pilot production, final release, and per-project decision/freeze records. Use whenever starting, planning, switching modeling tools, iterating, inspecting, manufacturing, or reviewing any physical hardware/3D product project, or when the user invokes 3D-workflow or end-of-day workflow review.
+description: Universal end-to-end physical product development and manufacturing workflow covering ideation, aesthetic review of silhouettes and proportions, real-world subject & benchmark reference research, geometry-based 3D modeling tool routing (Rhino/.3dm NURBS, parametric B-Rep CAD, Blender mesh/sculpt, SketchUp/AutoCAD, or Python geometry pipelines), manufacturing process selection (desktop 3D printing, industrial 3D printing, CNC machining, sheet metal, 2D laser/CNC flat-cutting), modeling, key-parameter testing, full inspection, pilot production, final release, and per-project decision/freeze records. Use whenever starting, planning, switching modeling tools, iterating, inspecting, manufacturing, or reviewing any physical hardware/3D product project, or when the user invokes 3D-workflow or end-of-day workflow review.
 ---
 
 # 3D-workflow
@@ -20,6 +20,16 @@ description: Universal end-to-end physical product development and manufacturing
 | **品类专项层（自动托管）** | 细分领域专项 Skill（如地图类 `3d-puzzle-map-workflow`） | 存放特定品类的独有工艺细节（如 DEM、阴刻等），避免污染主工作流 | Agent 在收工复盘时自动抽象维护并在汇报中一句带过，用户无需费神调教 |
 
 ---
+
+## 造型先过审美关
+
+**与设计师协作，主动承担第一轮审美判断。** 凡涉及可见形体，提案前先自己看图、挑错、推敲。几何闭合、曲率连续、装得上、做得出，都不能证明造型成立。
+
+- **先读设计意图。** 从原作、使用场景和已确认方案中找出最有辨识度的形体关系，说明这次要保住什么。复刻时尤其尊重有意的不对称、锐折与张力，避免把个性修成均匀圆滑。
+- **先远看，再近看。** 用主要视角的缩略剪影看比例、视觉重心、主次和负空间。再沿整条轮廓看起势、转折、收尾，检查局部是否突然变厚、拖沓或抢夺主体。回到整体，换一个能暴露问题的角度复核。用素色或线稿判断形体，别靠材质、灯光或挑角度掩盖弱点。
+- **先筛选，再提案。** 同视角、同尺度对照原作或改前方案。指出具体位置、视觉后果和取舍，给出首选及理由。若局部修顺却削弱整体，退回重推。方向有分歧时比较真正不同的构形，别把一排微调参数交给用户筛。
+
+例如，若支座顶边紧贴主体的上扬弧线，远看两者粘成一团，先试着把支座往内收，让弧线下方的空隙重新连起来，再复核承托条件。只给支座倒圆角，剪影可能仍然一样沉重。
 
 ## 六条通用核心原则
 
@@ -60,6 +70,7 @@ Task Progress:
 
 ### Stage 1：技术路线选型、外设实测与方案确认（先图后模）
 
+- 涉及外观时，先用草图或轮廓叠图按上文做审美自审，再提交方案。讲清哪一处形体关系决定了整体气质。
 - **建模软件路线 + 制造工艺双选型**：基于 Stage 0 查明的真实三维形体特征与构造难度，匹配最顺手的建模软件与源头架构（如 Rhino / 参数化 CAD / Blender / 代码管线 / SDF 隐式场，参考 [modeling_routes_by_form.md](references/modeling_routes_by_form.md)；中途切换建模工具时封存旧工程作只读参考，严禁用旧脚本覆盖新主模），并共同选定主/辅生产工艺与目标平台（参考 [process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md)）。**已定工艺须前置作为设计输入（先读工艺约束再建模），未指定工艺时不擅自硬加拔模角、清角或刀径避让**。
 - **零件角色四分法与比例/壁厚预校核**：明确归类自制制造件、平面切割件、外购标准件（`buy`，入 BOM 且计干涉）、外部参照环境（`reference`，仅视觉展示与显式间隙校核）；缩比复刻项目用双独立尺寸交叉校核比例（`1:N`）并提前换算缩比后的最薄特征壁厚。
 - **外购件来料实测（Incoming COTS Measurement）**：关键配合外购件（`buy`，如磁铁、紧固件、轴承、PCB、板材）严禁盲信电商或规格书“标称值”，须用卡尺实测真实尺寸包络（薄小件采用**多枚叠测取均值**），在 `params.json` 中同时记录标称值与实测值，盲孔深/沉槽/卡槽一律按**实测值 + 余量**设计。
@@ -77,6 +88,7 @@ Task Progress:
 ### Stage 3：参数化建模与迭代修改
 
 - **按建模路线采用非破坏源头架构**（详见 [modeling_routes_by_form.md](references/modeling_routes_by_form.md)）：**单主模型增量路线**（如 Rhino 唯一 `.3dm` / 原生 CAD）将参考层、控制线层、独立构件层与工艺派生层严格分离，按稳定对象 ID 局部改构件（先在 `Temp/` 试算回读并轮换 `Archive/` 回退副本，防覆盖未保存窗口；造型迭代期仅将旧切片/CAM 标为 `STALE` 暂不重跑）；**代码参数化路线**保留干净底胚与配合特征分离，支持 `--only` 白名单局部重算。
+- 局部改形后，把构件放回总装复看。若结构或工艺挤占了关键留白、打断轮廓，先在授权范围内调整构造。仍有冲突时保留已确认造型，展示取舍再请用户决定。
 - **零件角色显式分层**：建模时区分制造件、平面切割件（保持恒定轮廓便于 1:1 展开）、外购件（`buy`）与参照物（`reference`）。
 - **参数边界压测（Limits Gate）**：核心可调参数（壁厚、配合间隙、孔径等）在改动后或发版前测试 min/max 极值组合，提前捕获倒角/薄壁/布尔失效。
 - **四层失败归因与 3 次熔断**：建模或检查报错时先定位责任层再改，严禁无脑重画整机——`Recompose`（拆件/接口不合理 → 回 Stage 1）、`Remate`（位姿/轴线/间隙错 → 只调装配）、`Remodel Part`（单件几何缺损 → 按白名单修该件并级联复用/镜像件）、`Repair / Degrade`（脚本或内核限制，如圆角自动降级）。同一几何操作连续失败 **3 次**即刻熔断，退回最简可靠几何或显式标为 `DEGRADED` 交用户拍板，禁止死循环重试。**严禁为绕过报错偷偷删减或缩小用户指定的尺寸/特征**（删减或缩小即变更设计，必须如实汇报并请示）。
@@ -89,12 +101,12 @@ Task Progress:
 ### Stage 4：全方位检查（几何 / 总装视觉 / 工艺 DFM）
 
 - **几何、间隙断言与拆装路径底线**：水密、单位正确（mm）、贴合/配合面清晰、无破面重面、无残余幽灵特征（删掉的功能连同负形凹坑/凸台一并清理）。关键配合面标明显式间隙上下限断言；活动件或紧凑装配须沿运动行程与装入/拆出路径（含螺丝刀/手/工具可达性）采样核查干涉；对导出的 STEP / STL / 3MF / DXF 执行**回读复核（Verify Gate）**，确认闭合性、单位与体积/包围盒与设计源一致，防止导出器静默损坏。自由曲面与建筑拆件须加做曲面光顺性采样/反射线检查（排查夹窄、鼓包、反弯）及逐件 `Isolate` 构件归属检查；下游验证按「实体闭合 → 网格转化 → 切片/CAM 仿真 → 实物试制」四层分开如实报告。
-- **双轨 QA 仲裁与反幻觉纪律**：硬几何测量（尺寸、闭合、布尔前关键特征尺寸、干涉、行程扫掠、导出回读）与视觉语义审查分栏报告；**未实际查看渲染图或 CAD 视口时，视觉语义项必须如实标为 `UNVERIFIED`**（严禁凭代码或文字脑补“外观正常”）。渲染视觉与硬测量冲突时，**以硬测量为准**。自写校验脚本须经 **种错验证（Planted-Fault Check）**（先植入同类故障确认其能报错拦住，再信任 PASS）；**`NOT CHECKED` 永不等于 `PASS`**（报错、缺依赖、未采样或无法判定一律标 `NOT CHECKED`）；汇报必须并列写出 **检查盲区（Blind Spots）**（未采样姿态、未测配对、静态载荷边界等）；可对任意软件导出的中立 `STEP`/`DXF` 按需调用外部自动化 DFM 或线性静力学 FEA（与第一性原理手算交叉印证）。任何放行（`ACCEPT`）或判定不可行（`HALT`）都必须引用具体硬证据（实测数值、视角图、试打记录）；未经实物或工程计算验证，**严禁宣称零件“结实 / 安全 / 已测试”**；存在降级项（`DEGRADED`）必须显式披露，不得按干净通过汇报（细则见 [project_record_protocol.md](references/project_record_protocol.md)）。
+- **双轨 QA 仲裁与反幻觉纪律**：硬几何测量（尺寸、闭合、布尔前关键特征尺寸、干涉、行程扫掠、导出回读）与视觉语义审查分栏报告；**未实际查看渲染图或 CAD 视口时，视觉语义项必须如实标为 `UNVERIFIED`**（严禁凭代码或文字脑补“外观正常”）。尺寸、干涉等几何事实以可靠测量为准。**审美独立判断**，可见改动须对照设计意图复看。审美未通过或未核实，不得将该造型报为通过。自写校验脚本须经 **种错验证（Planted-Fault Check）**（先植入同类故障确认其能报错拦住，再信任 PASS）；**`NOT CHECKED` 永不等于 `PASS`**（报错、缺依赖、未采样或无法判定一律标 `NOT CHECKED`）；汇报必须并列写出 **检查盲区（Blind Spots）**（未采样姿态、未测配对、静态载荷边界等）；可对任意软件导出的中立 `STEP`/`DXF` 按需调用外部自动化 DFM 或线性静力学 FEA（与第一性原理手算交叉印证）。任何放行（`ACCEPT`）或判定不可行（`HALT`）都必须引用具体硬证据（实测数值、视角图、试打记录）；未经实物或工程计算验证，**严禁宣称零件“结实 / 安全 / 已测试”**；存在降级项（`DEGRADED`）必须显式披露，不得按干净通过汇报（细则见 [project_record_protocol.md](references/project_record_protocol.md)）。
 - **总装与视口视觉巡检**：单主模型路线（如 Rhino）直接在可见窗口打开/复用最新主模并停在合适命名视角供单选审阅；脚本生成路线输出合并总装检查模型（STL/STEP），按需辅以截面与局部近景。
 - **按工艺加载专项检查清单**：
   - 桌面 3D 打印 → [references/process_fdm_desktop.md](references/process_fdm_desktop.md)
   - 工厂外发（工业 3D 打印 / CNC / 钣金） → [references/process_factory_3dp_cnc_sheetmetal.md](references/process_factory_3dp_cnc_sheetmetal.md)
-- **Exit Gate**：设计审阅记录形体、接口和证据局限。进入试制前完成对应几何、导出回读与工艺检查。正式生产还须通过相关小样及首件验证。
+- **Exit Gate**：设计审阅记录形体、接口和证据局限。可见改动分别写明审美判断与用户确认状态，不能用自审代替用户确认。进入试制前完成对应几何、导出回读与工艺检查。正式生产还须通过相关小样及首件验证。
 
 ### Stage 5：试生产与补丁收敛
 
@@ -117,6 +129,7 @@ Task Progress:
 |---|---|
 | *“我想做个 XXX / 开个新项目…”* | 空白项目运行 `bootstrap`，**先检索最接近的原型/同类案例、交付对照与可参照性判断；与用户讨论并明确是否值得继续，未经确认不得开始 Stage 1 构思、尺寸或技术路线选型** |
 | *直接提想法 / 报实测数据（如“磁铁实厚 1.68，中档略松”）* | 保持默认「设计」角色（不碰正式主线）：在 `Temp/` 或独立小样目录试算、出对比图/复测小样，并行或延期时将确认事项写入 `_changes/*.md` 待合流 |
+| *“轮廓不好看 / 太笨重 / 没有原来的味道”* | 回到整体剪影，找出失衡的具体位置和原因，保留已确认特征，在候选中重推并同图比较。不要默认加圆角、磨平转折或只改渲染 |
 | *“正式改模吧 / 合入主线 / 按执行走”* | 切换执行角色，复核基线、依赖、授权和改动范围，按建模路线验证后写回并审阅总装 |
 | *“这几个没问题，锁死 / 定稿”* | 按确认范围保护造型或特征。对已验收的交付文件执行 `lock` 并核对清单 |
 | *“收工复盘（并同步工作流）”* | 项目结论写回项目。仅在获授权时同步可复用规律到共享仓库 |
