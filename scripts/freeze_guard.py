@@ -7,6 +7,7 @@ Subcommands:
   lock      Record SHA-256, size (and binary STL volume/bbox) for target assets.
   unlock    Remove assets from locked_assets and append an audit entry to unlock_log.
   verify    Verify zero-byte change for every locked asset (optional --check-git).
+  review    Compare project decisions and selected inputs before and after derivation.
   status    Show locked asset summary and pending _changes/ markdown requests.
 """
 
@@ -195,6 +196,33 @@ def list_pending_changes(root: Path) -> list[str]:
     return pending
 
 
+def cmd_review(args: argparse.Namespace) -> int:
+    """Read-only change detector. No manifest, VCS, or saved snapshot required."""
+    root = resolve_root(args)
+    paths = {Path(name) for name in list_pending_changes(root)}
+    for name in ("README.md", "PROJECT_RECORD.md", "params.json"):
+        if (root / name).exists():
+            paths.add(Path(name))
+    for name in args.files:
+        paths.add((root / name).relative_to(root))
+
+    inputs = {}
+    for rel in sorted(paths):
+        path = root / rel
+        path.resolve(strict=True).relative_to(root)
+        if not path.is_file():
+            raise ValueError(f"Expected a file: {rel}")
+        inputs[rel.as_posix()] = compute_sha256(path)
+    for name, digest in inputs.items():
+        print(f"{digest[:12]}  {name}")
+    token = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+    print(f"review={token}")
+    if args.expect is not None and token != args.expect:
+        print("[CHANGED] Recheck affected decisions and sources before delivery.")
+        return 1
+    return 0
+
+
 def cmd_bootstrap(args: argparse.Namespace) -> int:
     resources_dir = Path(__file__).resolve().parent.parent / "resources"
     if not resources_dir.is_dir():
@@ -237,7 +265,8 @@ def cmd_bootstrap(args: argparse.Namespace) -> int:
             atomic_write_json(dst_path, payload)
             print(f"[CREATED] {dst_name}")
             continue
-        text = text.replace("YYYY-MM-DD", today).replace("<项目名称>", project_name)
+        # Keep the date pattern for future change requests in the project instructions.
+        text = text.replace("`YYYY-MM-DD`", f"`{today}`").replace("<项目名称>", project_name)
         dst_path.parent.mkdir(parents=True, exist_ok=True)
         tmp_path = dst_path.with_suffix(dst_path.suffix + ".tmp")
         with tmp_path.open("w", encoding="utf-8", newline="\n") as fh:
@@ -488,6 +517,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Overwrite Markdown templates only. Existing JSON files are preserved.",
     )
     p_boot.set_defaults(func=cmd_bootstrap)
+
+    review = sub.add_parser("review", help="Fingerprint inputs and open decisions without writing.")
+    review.add_argument("--root", default=None)
+    review.add_argument("--expect", help="Earlier review token. Exit 1 on change.")
+    review.add_argument("files", nargs="+", help="Source files and additional decision notes.")
+    review.set_defaults(func=cmd_review)
 
     p_init = sub.add_parser("init", help="Initialize a new freeze_manifest.json.")
     p_init.add_argument("--manifest", default="freeze_manifest.json")

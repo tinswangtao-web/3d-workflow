@@ -96,6 +96,39 @@ class GuardTests(unittest.TestCase):
         self.call("verify", *args)
         self.assertFalse(self.read()["locked_assets"])
 
+    def test_review_during_parallel_work(self):
+        self.manifest.unlink()  # A design workspace need not have a freeze manifest.
+        baseline = self.call("review", "part.step").split("review=")[1].strip()
+        args = ("review", "--expect", baseline, "part.step")
+        (self.root / "preview.png").write_bytes(b"unrelated")
+        self.call(*args)
+        note = self.root / "_changes" / "2026-01-01_1600_试件.md"
+        note.write_text("single cup")
+        self.assertIn(note.name, self.call(*args, code=1))
+        revised = self.call("review", "part.step").split("review=")[1].strip()
+        note.write_text("two cups")
+        self.call("review", "--expect", revised, "part.step", code=1)
+        note.rename(self.root / "archived.md")
+        self.call("review", "--expect", revised, "part.step", code=1)
+        self.call(*args)
+        self.assertFalse(self.manifest.exists())
+
+    def test_review_includes_selected_inputs_and_records(self):
+        note = self.root / "Temp notes.md"
+        note.write_text("v1")
+        files = ("part.step", note.name)
+        token = self.call("review", *files).split("review=")[1].strip()
+        for path in (note, self.asset, self.root / "PROJECT_RECORD.md", self.root / "params.json"):
+            with self.subTest(path=path):
+                original = path.read_bytes()
+                path.write_bytes(b"new")
+                self.call("review", "--expect", token, *files, code=1)
+                path.write_bytes(original)
+        self.call("review", "--expect", token, *reversed(files))
+        self.call("review", "missing.step", code=2)
+        (self.parent / "outside").write_bytes(b"unrelated")
+        self.call("review", "../outside", code=2)
+
     @unittest.skipUnless(shutil.which("git"), "Git is unavailable")
     def test_strict_workspace(self):
         def git(*args):
