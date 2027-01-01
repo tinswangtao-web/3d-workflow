@@ -1,7 +1,9 @@
 """Exercise the public CLI in independent temporary projects."""
 import json
 from pathlib import Path
+import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -34,6 +36,59 @@ class GuardTests(unittest.TestCase):
 
     def lock(self):
         self.call("lock", "--reason", "approved", "part.step")
+
+    def test_project_folders_and_delivery(self):
+        folders = {"01 参考资料", "02 成果", "03 技术文件", "04 历史版本", "05 临时文件"}
+        self.assertEqual({p.name for p in self.root.iterdir() if p.is_dir()}, folders | {"_changes"})
+        asset = self.root / "02 成果/01 金属版/CNC 加工/样件.stp"
+        asset.parent.mkdir(parents=True)
+        asset.write_bytes(b"sample")
+        self.call("lock", "--reason", "fixture", asset.relative_to(self.root).as_posix())
+        self.call("verify")
+        self.call("bootstrap", "--force")
+        self.call("verify")
+
+    @unittest.skipUnless(os.name == "nt", "Windows Explorer only")
+    def test_clean_root_record_updates(self):
+        self.root = self.parent / "新项目"
+        self.call("bootstrap", "--clean-root")
+        def visible():
+            return {p.name for p in self.root.iterdir()
+                    if not (p.stat().st_file_attributes & stat.FILE_ATTRIBUTE_HIDDEN)}
+
+        expected = {"01 参考资料", "02 成果", "03 技术文件", "04 历史版本", "05 临时文件"}
+        self.assertEqual(visible(), expected)
+        before = self.call("review", "AGENTS.md").split("review=")[1].strip()
+        # Windows CREATE_ALWAYS rejects hidden files. Open an existing record for update.
+        record = self.root / "params.json"
+        with record.open("r+b") as f:
+            f.write(b'{"project":"updated"}')
+            f.truncate()
+        self.call("review", "--expect", before, "AGENTS.md", code=1)
+        self.call("bootstrap", "--force")
+        self.assertEqual(self.read("params.json"), {"project": "updated"})
+        (self.root / "02 成果/part.step").write_bytes(b"part")
+        self.call("lock", "--reason", "fixture", "02 成果/part.step")
+        self.call("verify")
+        self.call("unlock", "--reason", "revision", "02 成果/part.step")
+        self.assertEqual(visible(), expected)
+        note = self.root / "my notes.md"
+        note.write_text("keep")
+        self.call("bootstrap", "--clean-root")
+        self.assertEqual(visible(), expected | {note.name})
+
+    def test_legacy_and_lite_layouts(self):
+        self.root = self.parent / "legacy"
+        refs = self.root / "References"
+        refs.mkdir(parents=True)
+        note = refs / "original.md"
+        note.write_bytes(b"source")
+        self.call("bootstrap")
+        self.assertEqual(note.read_bytes(), b"source")
+        self.assertFalse((self.root / "01 参考资料").exists())
+        self.root = self.parent / "small"
+        self.call("bootstrap", "--lite")
+        self.assertEqual({p.name for p in self.root.iterdir()}, {"AGENTS.md", "PROJECT_RECORD.md"})
 
     def test_no_example_measurements(self):
         self.assertEqual(self.read()["project"], 'A "test"')

@@ -30,13 +30,17 @@
 
 ---
 
+## 项目文件夹
+
+新项目完整建档时自动建立 **01 参考资料、02 成果、03 技术文件、04 历史版本、05 临时文件**。成果按已有版本和用途展开。比如金属版的 CNC 模型与同名 DWG 配对，塑料版的可编辑工程与切片分开，共用物料表只放一处。工作流在 Windows 新项目用 `--clean-root` 隐藏根级管理项，直接调用脚本时可省略该选项以兼容需要覆盖写入的工具。旧项目保留原件和引用。详见[文件夹约定](references/project_record_protocol.md#项目文件夹)。
+
 ## 按三维形体自动匹配建模路线
 
 不同三维形体不再硬套单一工具，详细选型与非破坏规范见 [references/modeling_routes_by_form.md](references/modeling_routes_by_form.md)：
 
 | 三维形体与项目类型 | 推荐建模软件路线 | 源头架构 |
 |---|---|---|
-| 自由曲面 / 建筑缩比模型 / 复杂工业曲面 | **Rhino 原生 `.3dm`**（RhinoCommon / 按需 Grasshopper） | 单主模型持续增量（分层隔离 + `Temp/` 试算） |
+| 自由曲面 / 建筑缩比模型 / 复杂工业曲面 | **Rhino 原生 `.3dm`**（RhinoCommon / 按需 Grasshopper） | 单主模型持续增量（分层隔离 + `05 临时文件/` 试算） |
 | 规则机械结构件 / 精密支架壳体 / 钣金 | **参数化 B-Rep CAD**（FreeCAD / SolidWorks / Fusion / Build123d） | 尺寸链约束驱动 / 原生 `STEP` |
 | GIS 地形 / 数据驱动分块 / 算法阵列 | **Python 代码几何管线**（`manifold3d` + `shapely` + `trimesh`） | `params.json` + `--only` 白名单局部重算 |
 | 人物生物雕塑 / 有机肌理摆件 | **Blender `bpy` / 数字雕刻**（可与 Rhino/CAD 混合作分件配合） | 纯净雕塑层 + 独立工程配合层 |
@@ -115,16 +119,16 @@ flowchart TD
 
 ```bash
 # 新项目一键无感开局（自动替换项目名与当天日期，已存在文件默认跳过）
-python <skill_dir>/scripts/freeze_guard.py bootstrap --root <project_dir> --project "<name>" [--lite] [--init-git]
+python <skill_dir>/scripts/freeze_guard.py bootstrap --root <project_dir> --project "<name>" --clean-root [--lite] [--init-git]
 
 # 锁定已验收成品资产（自动采集二进制 STL 三角面数、体积与包围盒）
-python <skill_dir>/scripts/freeze_guard.py lock --manifest freeze_manifest.json --reason "实物试装通过" dist/*.stl
+python <skill_dir>/scripts/freeze_guard.py lock --manifest freeze_manifest.json --reason "实物试装通过" "02 成果/打印/*.stl"
 
 # 只验证已锁文件时用 verify。加 --check-git 会额外要求 Git 干净且无待处理清单
 python <skill_dir>/scripts/freeze_guard.py verify --manifest freeze_manifest.json --check-git
 
 # 授权修改时显式解锁并写入 unlock_log 审计日志
-python <skill_dir>/scripts/freeze_guard.py unlock --manifest freeze_manifest.json --reason "V2 改模" dist/case.stl
+python <skill_dir>/scripts/freeze_guard.py unlock --manifest freeze_manifest.json --reason "V2 改模" "02 成果/打印/case.stl"
 
 # 查看当前锁定状态与待合流清单
 python <skill_dir>/scripts/freeze_guard.py status --manifest freeze_manifest.json

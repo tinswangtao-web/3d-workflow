@@ -2,7 +2,7 @@
 """Zero-dependency SHA-256 asset freeze guard and bootstrapper for physical hardware projects.
 
 Subcommands:
-  bootstrap Auto-scaffold PROJECT_RECORD.md, AGENTS.md, JSON templates, References/, and _changes/.
+  bootstrap Auto-scaffold PROJECT_RECORD.md, AGENTS.md, JSON templates, project folders, and _changes/.
   init      Create a new freeze_manifest.json if it does not exist.
   lock      Record SHA-256, size (and binary STL volume/bbox) for target assets.
   unlock    Remove assets from locked_assets and append an audit entry to unlock_log.
@@ -21,12 +21,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import stat
 import struct
 import subprocess
 import sys
 from typing import Any
 
 
+PROJECT_FOLDERS = ("01 参考资料", "02 成果", "03 技术文件", "04 历史版本", "05 临时文件")
 HASH_CHUNK_SIZE = 1024 * 1024
 STL_HEADER_SIZE = 84
 STL_RECORD_SIZE = 50
@@ -117,6 +119,23 @@ def inspect_binary_stl(path: Path) -> dict[str, Any] | None:
     }
 
 
+def hide_management_item(path: Path) -> None:
+    """Keep the tooling paths stable without changing Explorer preferences."""
+    if os.name == "nt":
+        import ctypes
+        attrs = path.stat().st_file_attributes
+        if not ctypes.windll.kernel32.SetFileAttributesW(str(path), attrs | stat.FILE_ATTRIBUTE_HIDDEN):
+            raise ctypes.WinError()
+
+
+def replace_record(tmp_path: Path, destination: Path) -> None:
+    # Atomic replacement otherwise drops the Windows hidden attribute.
+    if os.name == "nt" and destination.exists():
+        if destination.stat().st_file_attributes & stat.FILE_ATTRIBUTE_HIDDEN:
+            hide_management_item(tmp_path)
+    os.replace(tmp_path, destination)
+
+
 def atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_suffix(path.suffix + ".tmp")
@@ -125,7 +144,7 @@ def atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
         fh.write(content)
         fh.flush()
         os.fsync(fh.fileno())
-    os.replace(tmp_path, path)
+    replace_record(tmp_path, path)
 
 
 def load_manifest(path: Path) -> dict[str, Any]:
@@ -231,6 +250,9 @@ def cmd_bootstrap(args: argparse.Namespace) -> int:
 
     root = resolve_root(args)
     root.mkdir(parents=True, exist_ok=True)
+    # The writer lock already exists here. Never impose a layout on an older project.
+    initial = {p.name for p in root.iterdir()} - {".git", "freeze_manifest.json.lock"}
+    fresh = not args.lite and not initial
     project_name = args.project or root.name
     today = utc_today()
 
@@ -273,17 +295,22 @@ def cmd_bootstrap(args: argparse.Namespace) -> int:
             fh.write(text)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp_path, dst_path)
+        replace_record(tmp_path, dst_path)
         print(f"[CREATED] {dst_name}")
 
     if not args.lite:
-        for dir_name in ("References", "_changes"):
+        folders = PROJECT_FOLDERS if fresh else ()
+        for dir_name in (*folders, "_changes"):
             target_dir = root / dir_name
             if target_dir.is_dir():
                 print(f"[SKIP] {dir_name}/ already exists")
             else:
                 target_dir.mkdir(parents=True, exist_ok=True)
                 print(f"[CREATED] {dir_name}/")
+
+    if fresh and args.clean_root:
+        for name in [dst for _, dst in mappings] + ["_changes"]:
+            hide_management_item(root / name)
 
     if args.init_git and not (root / ".git").exists():
         try:
@@ -497,7 +524,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_boot = sub.add_parser(
         "bootstrap",
-        help="Auto-scaffold PROJECT_RECORD.md, AGENTS.md, JSON sources, References/, and _changes/.",
+        help="Auto-scaffold PROJECT_RECORD.md, AGENTS.md, JSON sources, project folders, and _changes/.",
     )
     p_boot.add_argument("--root", default=None, help="Target project root (defaults to cwd).")
     p_boot.add_argument("--project", default=None, help="Project name (defaults to folder name).")
@@ -515,6 +542,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--force",
         action="store_true",
         help="Overwrite Markdown templates only. Existing JSON files are preserved.",
+    )
+    p_boot.add_argument(
+        "--clean-root",
+        action="store_true",
+        help="On Windows, hide newly created management items in an empty full project.",
     )
     p_boot.set_defaults(func=cmd_bootstrap)
 
