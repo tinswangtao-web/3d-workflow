@@ -37,6 +37,23 @@ class GuardTests(unittest.TestCase):
     def lock(self):
         self.call("lock", "--reason", "approved", "part.step")
 
+    def test_current_delivery_policy_survives_bootstrap(self):
+        # Keep the version decision in both the skill and the generated project rules.
+        skill = CLI.parents[1] / "SKILL.md"
+        for path in (skill, self.root / "AGENTS.md"):
+            with self.subTest(path=path):
+                text = path.read_text(encoding="utf-8")
+                self.assertIn("只有用户明确要求，才新开版本", text)
+                self.assertIn("原位更新", text)
+                self.assertIn("02 成果", text)
+        delivery = self.root / "02 成果"
+        self.assertEqual(list(delivery.iterdir()), [])
+        model = delivery / "模型.step"
+        model.write_bytes(b"current")
+        self.call("bootstrap", "--force")
+        self.assertEqual(list(delivery.iterdir()), [model])
+        self.assertEqual(model.read_bytes(), b"current")
+
     def test_project_folders_and_delivery(self):
         folders = {"01 参考资料", "02 成果", "03 技术文件", "04 历史版本", "05 临时文件"}
         self.assertEqual({p.name for p in self.root.iterdir() if p.is_dir()}, folders | {"_changes"})
